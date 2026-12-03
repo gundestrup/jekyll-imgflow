@@ -173,8 +173,8 @@ RSpec.describe "Provider URL and Command Building", :provider do
       end
 
       it "raises on connection error" do
-        stub_request(:get, "http://localhost:99999/").to_raise(Errno::ECONNREFUSED)
-        expect { provider.send(:fetch_with_timeout, "http://localhost:99999/") }
+        stub_request(:get, "http://localhost:59999/").to_raise(Errno::ECONNREFUSED)
+        expect { provider.send(:fetch_with_timeout, "http://localhost:59999/") }
           .to raise_error(/Weserv request failed/)
       end
     end
@@ -967,8 +967,8 @@ RSpec.describe "Provider URL and Command Building", :provider do
       end
 
       it "returns false on connection failure" do
-        stub_request(:get, "http://localhost:99999/").to_raise(Errno::ECONNREFUSED)
-        expect(provider.check_http_service("http://localhost:99999")).to be false
+        stub_request(:get, "http://localhost:59999/").to_raise(Errno::ECONNREFUSED)
+        expect(provider.check_http_service("http://localhost:59999")).to be false
       end
     end
 
