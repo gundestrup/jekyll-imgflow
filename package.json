@@ -13,8 +13,11 @@
   "overrides": {
     "smol-toml": "^1.9.0",
     "katex": "^0.18.2",
-    "sharp": "0.35.5",
+    "sharp": "0.35.6",
     "re2js": "^2.9.1",
+    "sharp-cli": {
+      "glob": "14.0.9"
+    },
     "markdownlint-cli2": {
       "markdown-it": "^15.0.3"
     }
