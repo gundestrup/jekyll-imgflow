@@ -22,17 +22,17 @@ end
 
 group :development do
   gem "bundler-audit", "~> 0.9.3"
-  gem "debug", "~> 1.11.1", require: false
+  gem "debug", "~> 1.11.2", require: false
   gem "ostruct", "~> 0.6.1"
   gem "parallel", "~> 2.2"
   gem "parallel_tests", "~> 5.9.0"
   gem "rake", "~> 13.4.2"
   gem "rspec", "~> 3.13.2"
-  gem "rubocop", "~> 1.92.0"
+  gem "rubocop", "~> 1.93.0"
   gem "rubocop-md", "~> 3.0"
   gem "rubocop-performance", "~> 1.27.0"
   gem "rubocop-rake", "~> 0.7.1"
-  gem "rubocop-rspec", "~> 3.10.2"
+  gem "rubocop-rspec", "~> 3.11.0"
   gem "ruby-lsp-rspec", "~> 0.1.29", require: false
   gem "simplecov", "~> 1.3.0"
   gem "simplecov-cobertura", "~> 4.0.0"
