@@ -44,6 +44,6 @@ Gem::Specification.new do |s|
   s.metadata["changelog_uri"] = "#{s.homepage}/blob/main/CHANGELOG.md"
   s.metadata["bug_tracker_uri"] = "#{s.homepage}/issues"
   s.metadata["icon_uri"] =
-    "https://raw.githubusercontent.com/gundestrup/jekyll-imgflow/v0.1.11/" \
+    "https://raw.githubusercontent.com/gundestrup/jekyll-imgflow/v0.4.6/" \
     "docs/assets/images/jekyll-imgflow-icon.png"
 end

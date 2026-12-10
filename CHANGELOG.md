@@ -4,8 +4,13 @@
 
 ### Changed
 
-- Development dependencies: `webmock` 3.34.0 → 3.38.0, `rubocop` 1.92.2 → 1.92.3.
-- npm `markdownlint-cli2` 0.24.1 → 0.24.2.
+- Development dependencies: `webmock` 3.34.0 → 3.38.0, `rubocop` 1.92.2 → 1.93.0,
+  `rubocop-rspec` 3.10.2 → 3.11.0, `debug` 1.11.1 → 1.11.2, `yard` 0.9.46 → 0.9.47;
+  transitive updates for `mime-types-data`, `sass-embedded` 1.109.0, `rexml`,
+  `google-protobuf` 4.37.0.
+- npm `markdownlint-cli2` 0.24.1 → 0.24.2; `sharp` override 0.35.5 → 0.35.6;
+  added a `sharp-cli`-scoped `glob` override to 14.0.9 (pulls `minimatch`
+  11.0.12) clearing the two moderate glob/minimatch audit findings.
 - Development Ruby pin bumped to 3.4.13 (CVE-2026-132825); `ruby/setup-ruby` bumped to v1.343.0.
 
 ### Fixed

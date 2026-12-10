@@ -8,7 +8,7 @@
 gem build jekyll-imgflow.gemspec
 ```
 
-This creates `jekyll-imgflow-0.1.11.gem`
+This creates `jekyll-imgflow-0.4.6.gem`
 
 ### 2. Install in Your Jekyll Site
 
@@ -17,7 +17,7 @@ This creates `jekyll-imgflow-0.1.11.gem`
 cd /path/to/your/jekyll/site
 
 # Install the gem
-gem install /path/to/jekyll-imgflow-0.1.11.gem
+gem install /path/to/jekyll-imgflow-0.4.6.gem
 ```
 
 ### 3. Add to Gemfile
@@ -192,7 +192,7 @@ gem list jekyll-imgflow
 
 # Reinstall if needed
 gem uninstall jekyll-imgflow
-gem install /path/to/jekyll-imgflow-0.1.11.gem
+gem install /path/to/jekyll-imgflow-0.4.6.gem
 ```
 
 ### Images not processing
@@ -244,7 +244,7 @@ bundle install
 gem build jekyll-imgflow.gemspec
 
 # Install locally
-gem install jekyll-imgflow-0.1.11.gem
+gem install jekyll-imgflow-0.4.6.gem
 
 # Or use in a Jekyll site with local path
 # In Jekyll site's Gemfile:
