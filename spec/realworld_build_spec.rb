@@ -125,6 +125,8 @@ RSpec.describe "Realworld Jekyll build — optimized image placement", :integrat
       {% imgflow pictures/109th/raven_cheers.jpg width:800 format:webp %}
 
       {% imgflow pictures/109th/K_loader_SFJ.jpg width:400 format:jpg %}
+
+      {% imgflow pictures/109th/raven_side.jpg width:400 %}
     MARKDOWN
 
     # Install gems so `jekyll build` can load the plugin
@@ -235,6 +237,33 @@ RSpec.describe "Realworld Jekyll build — optimized image placement", :integrat
       originals = all_original_images(test_site_dir)
       # 12 total - 1 animated = 11 non-animated originals
       expect(originals.length).to eq(11)
+    end
+
+    it "does not publish originals (publish_originals defaults to false)" do
+      site_originals = Dir.glob(File.join(test_site_dir, "_site/assets/images/originals/**/*"))
+                          .select { |f| File.file?(f) }
+      expect(site_originals).to be_empty,
+                                "Originals must not be published: #{site_originals.first(5).join(', ')}"
+    end
+
+    it "does not bulk-generate the unemitted size/format matrix" do
+      # Usage-driven generation: only the variants the tags emit (plus their
+      # modal candidates) may exist in _site. raven_cheers is pinned to
+      # width:800 format:webp, so no other format may exist for it at 800.
+      files = optimized_files_in(site_optimized_dir)
+      raven800 = files.select { |f| File.basename(f).start_with?("raven_cheers-800-") }
+      expect(raven800.length).to eq(1)
+      expect(raven800.first).to end_with(".webp")
+    end
+
+    it "emits every configured format for a tag that does not pin one" do
+      # raven_side is tagged `width:400` with no format: the generated markup
+      # references all configured formats (webp + jpg here), so all of them
+      # must exist in _site.
+      files = optimized_files_in(site_optimized_dir)
+      side400 = files.select { |f| File.basename(f).start_with?("raven_side-400-") }
+      formats = side400.map { |f| File.extname(f)[1..] }.uniq.sort
+      expect(formats).to eq(TEST_FORMATS.sort)
     end
   end
 

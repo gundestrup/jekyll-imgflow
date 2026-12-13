@@ -3,6 +3,7 @@
 require "fileutils"
 require "rake"
 require "rubygems"
+require_relative "config"
 
 module JekyllImgFlow
   # Rake tasks for listing and installing built-in presets.
@@ -96,6 +97,48 @@ module JekyllImgFlow
         { installed: installed, skipped: skipped }
       end
 
+      # Remove the generated-output and cache directories. In usage-driven
+      # generation the cache is purely disposable: everything regenerates on
+      # demand from the originals, so deletion is always safe and only costs
+      # regeneration time. This is the manual cleanup mechanism — nothing is
+      # deleted automatically per build.
+      def clean_cache
+        output, cache_dir = cleanable_directories
+        removed = []
+        [output, cache_dir].each do |dir|
+          path = File.join(Dir.pwd, dir)
+          next unless File.directory?(path)
+
+          FileUtils.rm_rf(path)
+          removed << dir
+        end
+
+        if removed.any?
+          puts "ImgFlow: removed #{removed.join(' and ')} — variants regenerate " \
+               "on demand at the next build."
+        else
+          puts "ImgFlow: nothing to clean (no generated output or cache found)."
+        end
+      end
+
+      # Resolve output/cache directories from the site's Jekyll config,
+      # falling back to the gem defaults. The source must be passed
+      # explicitly: Jekyll::Configuration is autoloaded, so its DEFAULTS
+      # freeze whatever the working directory was at first reference —
+      # which is not necessarily the project root in embedded contexts.
+      def cleanable_directories
+        site_config = Jekyll.configuration({ "source" => Dir.pwd })
+        imgflow = site_config["imgflow"] || {}
+        shared = site_config["shared_images_configs"] || {}
+        merged = shared.merge(imgflow)
+        [
+          merged["output"] || Config::DEFAULT_OUTPUT,
+          merged["cache_dir"] || Config::DEFAULT_CACHE_DIR
+        ]
+      rescue StandardError
+        [Config::DEFAULT_OUTPUT, Config::DEFAULT_CACHE_DIR]
+      end
+
       # Check if two files have identical content
       # @param path_a [String]
       # @param path_b [String]
@@ -119,6 +162,11 @@ module JekyllImgFlow
           task :install_presets, [:overwrite] do |_task, args|
             overwrite = args[:overwrite] == "true"
             JekyllImgFlow::Tasks.install_presets(overwrite: overwrite)
+          end
+
+          desc "Remove generated image output and cache (regenerates on demand)"
+          task :clean do
+            JekyllImgFlow::Tasks.clean_cache
           end
         end
       end

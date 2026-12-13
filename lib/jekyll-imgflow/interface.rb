@@ -14,9 +14,10 @@ module JekyllImgFlow
       }
     }.freeze
 
-    # Config keys read outside CORE_CONFIG_DEFAULTS in config.rb
+    # Config keys read outside CORE_CONFIG_DEFAULTS/BOOLEAN_CONFIG_DEFAULTS
+    # in config.rb
     EXTRA_CONFIG_KEYS = %w[
-      cache_dir image_modal imgproxy_url weserv_url flyimg_url sharp_url
+      cache_dir imgproxy_url weserv_url flyimg_url sharp_url
       optimize_qualities
     ].freeze
 
@@ -27,7 +28,9 @@ module JekyllImgFlow
         "tags" => TAGS,
         "filters" => [],
         "config" => {
-          "imgflow" => (Config::CORE_CONFIG_DEFAULTS.keys + EXTRA_CONFIG_KEYS).sort
+          "imgflow" => (Config::CORE_CONFIG_DEFAULTS.keys +
+                        Config::BOOLEAN_CONFIG_DEFAULTS.keys +
+                        EXTRA_CONFIG_KEYS).sort
         },
         "enums" => {
           "markup" => HtmlGenerator::MARKUP_FORMATS.sort,

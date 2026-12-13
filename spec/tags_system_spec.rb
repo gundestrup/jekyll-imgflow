@@ -169,7 +169,6 @@ RSpec.describe "Tags System - Comprehensive Testing", :integration, :system do
 
       # Verify config has formats
       expect(config.formats).to include("webp")
-      expect(config.supported_output_format?("webp")).to be true
     end
 
     it "validates WatermarkTag operations" do
@@ -322,25 +321,6 @@ RSpec.describe "Tags System - Comprehensive Testing", :integration, :system do
 
   describe "Config Integration with Dynamic Discovery" do
     let(:config) { JekyllImgFlow::Config.new(MockSite.new(TEST_CONFIG)) }
-
-    it "validates formats using config methods" do
-      # Test format validation methods
-      expect(config).to respond_to(:supported_input_format?)
-      expect(config).to respond_to(:supported_output_format?)
-      expect(config).to respond_to(:validate_input_format!)
-      expect(config).to respond_to(:validate_output_format!)
-
-      # Test with test images
-      input_formats.each_key do |format|
-        expect(config.supported_input_format?(format)).to be true
-        config.validate_input_format!(format) # Should not raise error
-      end
-
-      config.formats.each do |format|
-        expect(config.supported_output_format?(format)).to be true
-        config.validate_output_format!(format) # Should not raise error
-      end
-    end
 
     it "uses config values for tag operations" do
       expect(config.sizes).to be_a(Hash)

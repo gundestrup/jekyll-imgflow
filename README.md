@@ -80,7 +80,7 @@ imgflow:
 - **Multiple Providers**: [Sharp](https://github.com/lovell/sharp), [ImageMagick](https://github.com/ImageMagick/ImageMagick), [LibVips](https://github.com/libvips/libvips), [Imgproxy](https://github.com/imgproxy/imgproxy), [Weserv](https://github.com/weserv/images), [Flyimg](https://github.com/flyimg/flyimg)
 - **Modern Formats**: WebP, AVIF, JPG, PNG with automatic fallbacks
 - **Picture Tag Support**: Full [Jekyll Picture Tag](https://github.com/robwierzbowski/jekyll_picture_tag) compatibility
-- **Build-Time Processing**: Pre-generate images for optimal performance
+- **Usage-Driven Generation**: Only the images your pages actually reference are generated and shipped — no bulk matrix, no unused files in `_site`
 - **Docker Services**: Ready-to-use image processing containers
 - **Parallel Testing**: Fast test execution with CPU optimization
 
@@ -112,14 +112,18 @@ imgflow:
 
 ## 🏗️ Architecture Overview
 
-ImgFlow has two processing flows: **Build-Time** (pre-generation) and **Runtime** (on-demand).
+ImgFlow generation is **usage-driven**: only the image files referenced by rendered
+tags are generated and published. There is no bulk size/format matrix generation, and
+originals are not copied into `_site` by default — shipping content nobody references
+is waste. (`pregenerate: true` warms the cache in development without changing what
+ships; `publish_originals: true` opts back into publishing originals.)
 
 **See:** [ARCHITECTURE.md](docs/ARCHITECTURE.md) for detailed component architecture and data flow
 
 ### Quick Overview
 
-- **Build-Time Flow** - Pre-generate images during Jekyll build
-- **Runtime Flow** - Process images on-demand during template rendering
+- **Runtime Flow** - Process images on-demand during template rendering; every emitted file is registered for publication
+- **Build-Time Flow** - Manifest maintenance during Jekyll build, plus optional cache warming (`pregenerate`)
 - **Providers** - Image processing backends (CLI tools, HTTP APIs)
 - **Tags** - Jekyll template tags for image optimization
 

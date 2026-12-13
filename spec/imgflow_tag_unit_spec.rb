@@ -480,7 +480,7 @@ RSpec.describe "Jekyll::ImgflowTag Unit", :unit do
       it "expands to all config formats for a specialized width" do
         operation = { type: :resize, params: { width: 300 } }
 
-        results = tag.send(:process_variants, components, operation, "test.jpg",
+        results = tag.send(:process_variants, components, operation, {}, "test.jpg",
                            "/tmp/test.jpg", "/page")
 
         expect(results.length).to eq(config.formats.length)
@@ -492,7 +492,7 @@ RSpec.describe "Jekyll::ImgflowTag Unit", :unit do
       it "expands to all config formats for a default width" do
         operation = { type: :resize, params: { width: 400 } }
 
-        results = tag.send(:process_variants, components, operation, "test.jpg",
+        results = tag.send(:process_variants, components, operation, {}, "test.jpg",
                            "/tmp/test.jpg", "/page")
 
         expect(results.length).to eq(config.formats.length)
@@ -502,11 +502,35 @@ RSpec.describe "Jekyll::ImgflowTag Unit", :unit do
       end
     end
 
+    context "when markup is direct_url and no format is specified" do
+      it "generates only the configured fallback_format file" do
+        operation = { type: :resize, params: { width: 300 } }
+
+        results = tag.send(:process_variants, components, operation,
+                           { markup_format: "direct_url" }, "test.jpg",
+                           "/tmp/test.jpg", "/page")
+
+        expect(results.length).to eq(1)
+        expect(results).to include("/tmp/output-#{config.fallback_format}.img")
+      end
+
+      it "still uses an explicitly requested format" do
+        operation = { type: :resize, params: { width: 300, format: "webp" } }
+
+        results = tag.send(:process_variants, components, operation,
+                           { markup_format: "direct_url" }, "test.jpg",
+                           "/tmp/test.jpg", "/page")
+
+        expect(results.length).to eq(1)
+        expect(results).to include("/tmp/output-webp.img")
+      end
+    end
+
     context "when a single format is explicitly specified" do
       it "uses only that format for a specialized width" do
         operation = { type: :resize, params: { width: 300, format: "avif" } }
 
-        results = tag.send(:process_variants, components, operation, "test.jpg",
+        results = tag.send(:process_variants, components, operation, {}, "test.jpg",
                            "/tmp/test.jpg", "/page")
 
         expect(results.length).to eq(1)
@@ -516,7 +540,7 @@ RSpec.describe "Jekyll::ImgflowTag Unit", :unit do
       it "uses only that format for a default width" do
         operation = { type: :resize, params: { width: 400, format: "avif" } }
 
-        results = tag.send(:process_variants, components, operation, "test.jpg",
+        results = tag.send(:process_variants, components, operation, {}, "test.jpg",
                            "/tmp/test.jpg", "/page")
 
         expect(results.length).to eq(1)
@@ -526,7 +550,7 @@ RSpec.describe "Jekyll::ImgflowTag Unit", :unit do
       it "uses webp only when format:webp is specified" do
         operation = { type: :resize, params: { width: 300, format: "webp" } }
 
-        results = tag.send(:process_variants, components, operation, "test.jpg",
+        results = tag.send(:process_variants, components, operation, {}, "test.jpg",
                            "/tmp/test.jpg", "/page")
 
         expect(results.length).to eq(1)
@@ -538,7 +562,7 @@ RSpec.describe "Jekyll::ImgflowTag Unit", :unit do
       it "uses avif and png for a specialized width" do
         operation = { type: :resize, params: { width: 300, formats: %w[avif png] } }
 
-        results = tag.send(:process_variants, components, operation, "test.jpg",
+        results = tag.send(:process_variants, components, operation, {}, "test.jpg",
                            "/tmp/test.jpg", "/page")
 
         expect(results.length).to eq(2)
@@ -548,7 +572,7 @@ RSpec.describe "Jekyll::ImgflowTag Unit", :unit do
       it "uses avif and png for a default width" do
         operation = { type: :resize, params: { width: 400, formats: %w[avif png] } }
 
-        results = tag.send(:process_variants, components, operation, "test.jpg",
+        results = tag.send(:process_variants, components, operation, {}, "test.jpg",
                            "/tmp/test.jpg", "/page")
 
         expect(results.length).to eq(2)
@@ -558,7 +582,7 @@ RSpec.describe "Jekyll::ImgflowTag Unit", :unit do
       it "uses webp and jpg for a specialized width" do
         operation = { type: :resize, params: { width: 300, formats: %w[webp jpg] } }
 
-        results = tag.send(:process_variants, components, operation, "test.jpg",
+        results = tag.send(:process_variants, components, operation, {}, "test.jpg",
                            "/tmp/test.jpg", "/page")
 
         expect(results.length).to eq(2)
@@ -568,7 +592,7 @@ RSpec.describe "Jekyll::ImgflowTag Unit", :unit do
       it "uses webp and jpg for a default width" do
         operation = { type: :resize, params: { width: 800, formats: %w[webp jpg] } }
 
-        results = tag.send(:process_variants, components, operation, "test.jpg",
+        results = tag.send(:process_variants, components, operation, {}, "test.jpg",
                            "/tmp/test.jpg", "/page")
 
         expect(results.length).to eq(2)
@@ -578,7 +602,7 @@ RSpec.describe "Jekyll::ImgflowTag Unit", :unit do
       it "uses all three formats when formats:avif,webp,jpg is specified" do
         operation = { type: :resize, params: { width: 300, formats: %w[avif webp jpg] } }
 
-        results = tag.send(:process_variants, components, operation, "test.jpg",
+        results = tag.send(:process_variants, components, operation, {}, "test.jpg",
                            "/tmp/test.jpg", "/page")
 
         expect(results.length).to eq(3)

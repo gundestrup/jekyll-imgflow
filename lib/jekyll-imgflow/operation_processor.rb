@@ -53,7 +53,6 @@ module JekyllImgFlow
 
       process_output(operation, original_name, input_path, output_path, params)
       register_manifest(original_name, filename, params, version_type, page_path, file_digest, subdir)
-      register_jekyll_static_file(output_path)
       output_path
     end
 
@@ -101,33 +100,6 @@ module JekyllImgFlow
       provider_name = @provider&.class&.provider_name || "unknown"
       @manifest.register_version(original_name, relative_path, params, version_type, page_path,
                                  file_digest, provider_name)
-    end
-
-    # Register a generated file as a Jekyll::StaticFile so Jekyll copies it
-    # to _site during the write phase. No-op for mock/test sites.
-    # @param file_path [String] Absolute path to the generated file in source
-    def register_jekyll_static_file(file_path)
-      site = @config&.site
-      return unless site.is_a?(Jekyll::Site)
-
-      relative = file_path.delete_prefix("#{site.source}/")
-      return if relative == file_path # not under site source
-
-      add_static_file(site, relative) unless static_file_registered?(site, relative)
-    end
-
-    # @param site [Jekyll::Site] Jekyll site object
-    # @param relative [String] Path relative to site source
-    def static_file_registered?(site, relative)
-      site.static_files.any? { |sf| sf.relative_path == "/#{relative}" }
-    end
-
-    # @param site [Jekyll::Site] Jekyll site object
-    # @param relative [String] Path relative to site source
-    def add_static_file(site, relative)
-      site.static_files << Jekyll::StaticFile.new(
-        site, site.source, File.dirname(relative), File.basename(relative)
-      )
     end
 
     # Process multiple operations on an image in sequence (batch)

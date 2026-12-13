@@ -108,6 +108,9 @@ module JekyllImgFlow
 
       @manifest.each_key do |original_name|
         next if current_set.include?(original_name)
+        # Inputs outside the configured originals directory are read-only
+        # external inputs: never scanned and never subject to this cleanup.
+        next if @manifest[original_name]["external"]
 
         data = @manifest.delete(original_name)
         VERSION_TYPES.each do |type|
@@ -252,8 +255,18 @@ module JekyllImgFlow
     def manifest_image(original_name, file_digest)
       @manifest[original_name] ||= {
         "versions" => { "default" => [], "specialized" => [] },
-        "file_digest" => file_digest
+        "file_digest" => file_digest,
+        "external" => external_input?(original_name)
       }
+    end
+
+    # An input is external when it does not resolve inside the configured
+    # originals directory but does resolve site-relative. Determined once at
+    # first registration (when the input is known to exist) and persisted, so
+    # deleted-original cleanup can never purge external inputs later.
+    def external_input?(original_name)
+      !File.file?(File.join(@site.source, @config.originals, original_name)) &&
+        File.file?(File.join(@site.source, original_name))
     end
 
     def normalize_page_paths(page_path)

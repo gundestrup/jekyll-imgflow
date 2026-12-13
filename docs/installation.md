@@ -52,6 +52,9 @@ That's it. Everything else has sensible defaults:
 | `sizes` | `sm: 400, md: 800, lg: 1200, xl: 2000` | Responsive widths in pixels |
 | `input_formats` | `jpg, jpeg, png, webp, avif, gif, tiff, tif, svg` | Accepted input formats |
 | `cache_dir` | `.cache/imgflow` | Persistent manifest directory, excluded from Jekyll output and watch processing |
+| `publish_originals` | `false` | Publish the originals directory to `_site`. Off by default: originals are processing inputs, not output. Tags that fall back to the original still copy the referenced file individually. Set `true` only if your content links to originals directly |
+| `pregenerate` | `false` | Development-only opt-in: bulk-warm the size/format matrix cache during build. Generated files are cache only — they are never published unless a rendered tag references them |
+| `image_modal` | `true` | Generate modal/lightbox candidates and wire click-to-zoom markup |
 
 **Full config** (override any default):
 
@@ -78,10 +81,31 @@ imgflow:
     md: 800
     lg: 1200
     xl: 2000
+  # Usage-driven generation defaults (shown for documentation — both default to false)
+  publish_originals: false
+  pregenerate: false
   # HTTP provider URLs (only needed if using those providers)
   imgproxy_url: "http://localhost:8080"
   sharp_url: "http://localhost:3000"
 ```
+
+**Directory constraints** — `originals`, `output`, and `cache_dir` are
+validated when the build starts and the build fails fast on misconfiguration.
+Each must be a dedicated subdirectory inside the site source: not the source
+root, no `..` path components, and the three must be mutually disjoint
+(none nested inside another). Symlinked directories must resolve inside the
+source tree. These rules protect the filtering guarantees: output inside
+originals would be rescanned as input, originals inside output would be
+excluded from collection, and cache inside output could be deleted by cache
+invalidation.
+
+> **What reaches `_site`:** only the image files your rendered tags actually
+> reference. Originals stay out unless `publish_originals: true`, and the
+> optimized directory is filtered down to emitted files — Jekyll never copies
+> the bulk cache. If you upgrade from an older version and your content links
+> to originals directly (in Markdown or HTML), either migrate those references
+> to `{% imgflow %}` tags or set `publish_originals: true` — the build logs a
+> warning naming every page that would break.
 
 **Backward compatibility** — if you use `shared_images_configs` (for
 jekyll_picture_tag alignment), ImgFlow still merges it as a base layer:
@@ -95,12 +119,17 @@ imgflow:
   quality: 90  # override only what you need
 ```
 
+The ImgFlow-specific behavior keys `pregenerate` and `publish_originals` are
+**not** inherited from `shared_images_configs` — they only take effect inside
+the `imgflow:` section, so picture_tag-compatible shared configuration cannot
+activate ImgFlow behavior unintentionally.
+
 **Backend priority** determines which provider is used (first available wins).
 See [providers.md](providers.md) for the benchmark-ordered comparison.
 
 ### 5. Install Image Processing Tools
 
-**Option A: Local Installation (Development)**
+#### Option A: Local Installation (Development)
 
 ```bash
 # macOS
@@ -115,7 +144,7 @@ sudo apt-get install imagemagick libvips-dev \
   libheif-plugin-aomenc libheif-plugin-aomdec libheif-plugin-libde265
 ```
 
-**Option B: Docker Services**
+#### Option B: Docker Services
 
 ```bash
 # In the jekyll-imgflow directory

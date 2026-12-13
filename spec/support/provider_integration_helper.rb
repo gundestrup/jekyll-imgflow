@@ -91,7 +91,9 @@ module ProviderIntegrationHelper
     config = JekyllImgFlow::Config.new(MockSite.new(TEST_CONFIG))
     config.sizes.each_key.filter_map do |size_name|
       config.formats.filter_map do |format|
-        TestPictures.expected_filename(image_name, size_name, format)
+        # Catalog keys are symbols; config keys are strings. Without the
+        # conversion every lookup misses and this returns [] — a vacuous pass.
+        TestPictures.expected_filename(image_name, size_name.to_sym, format)
       end
     end.flatten
   end

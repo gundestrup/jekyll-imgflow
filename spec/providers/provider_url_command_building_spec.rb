@@ -998,9 +998,26 @@ RSpec.describe "Provider URL and Command Building", :provider do
         expect(url).to include("assets/images/test.jpg")
       end
 
-      it "URL-encodes path segments with spaces" do
+      it "percent-encodes path segments with spaces as %20, not a form +" do
+        # Path segments are not query values: "+" inside a path is a literal
+        # plus sign, so the request would miss "my test.jpg" on disk.
         url = provider.encode_file_url("assets/images/my test.jpg")
-        expect(url).to include("my+test.jpg")
+        expect(url).to include("my%20test.jpg")
+        expect(url).not_to include("+")
+      end
+
+      it "percent-encodes commas and UTF-8 in path segments" do
+        url = provider.encode_file_url("assets/images/Maja, Andrew og Hadrian.jpg")
+        expect(url).to include("Maja%2C%20Andrew%20og%20Hadrian.jpg")
+
+        url = provider.encode_file_url("assets/images/Førsteweekend 002.jpg")
+        expect(url).to include("F%C3%B8rsteweekend%20002.jpg")
+      end
+
+      it "percent-encodes URL delimiters in filenames" do
+        url = provider.encode_file_url("assets/images/Q&A #1.jpg")
+        expect(url).to include("Q%26A%20%231.jpg")
+        expect(url).not_to match(%r{/[^/]*[?&#]})
       end
     end
 

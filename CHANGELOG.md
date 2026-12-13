@@ -1,6 +1,78 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.0] - 2026-12-13
+
+### Changed — BREAKING
+
+- **Usage-driven image generation and publication.** ImgFlow no longer
+  bulk-generates the default size/format matrix during build, and no longer
+  publishes originals or unreferenced cache files. Only files actually
+  emitted by rendered `{% imgflow %}` tags are generated and copied into
+  `_site`. Shipping unreferenced content was wrong; this is an intentional
+  breaking change for a major version bump.
+  - New config `publish_originals` (default `false`): originals are filtered
+    out of the publishable static-file set. They remain on disk as processing
+    inputs and stay watch-visible (they are deliberately *not* added to
+    Jekyll's `exclude`, because jekyll-watch would stop triggering rebuilds
+    for them). Tags that fall back to the original still copy the referenced
+    file individually. Sites whose Markdown/HTML references originals directly
+    must migrate to `{% imgflow %}` tags or set `publish_originals: true` —
+    the build scans output HTML and logs a warning naming every page that
+    would break. The filtering is also visible through Jekyll's template and
+    plugin API: `site.static_files` no longer contains the originals, so
+    templates that iterate it (gallery/index patterns) and generators or
+    plugins that index images after the read phase no longer see them —
+    those need `publish_originals: true` or migration as well. The files
+    remain on disk, so ImgFlow's own input resolution is unaffected.
+  - New config `pregenerate` (default `false`): development-only opt-in that
+    bulk-warms the size/format matrix cache. Warmed files are cache only —
+    they never reach `_site` unless a rendered tag references them.
+  - The optimized output and cache directories are now excluded from normal
+    Jekyll collection in every environment; every emitted file is registered
+    explicitly as a `Jekyll::StaticFile` during rendering instead.
+  - `direct_url` without an explicit format now generates only the configured
+    `fallback_format` file (the one file the markup emits) instead of the
+    whole format matrix.
+  - Modal candidates are deterministic: exactly the explicitly generated
+    modal variants plus the tag's own results. The filesystem scanner was
+    removed — output no longer depends on cache warmth, and nonexistent
+    candidate URLs can no longer be constructed.
+  - Automatic per-build orphan cleanup retired: the source cache is
+    persistent and disposable. Cleanup is manual maintenance via the new
+    `rake imgflow:clean` task; deleting the cache directories is always safe.
+  - Inputs outside the originals directory are read-only external inputs:
+    keyed site-relative, never scanned, never cleanup-eligible, and published
+    unchanged by Jekyll's ordinary static-file collection.
+  - Removed the dead format-validation API (`validate_input_format!`,
+    `validate_output_format!`, `supported_input_format?`,
+    `supported_output_format?`, `normalized_input_formats`,
+    `normalized_output_formats`): never called by production code, and
+    output validation against the configured list is incompatible with
+    usage-driven generation — tags may pin formats outside the
+    configured defaults.
+  - Production builds now fail fast when any image fails to process instead
+    of silently deploying pages with missing images.
+  - HTTP providers (imgproxy/weserv/flyimg) are documented as a warm-cache
+    mechanism: they fetch originals over HTTP, and the `_site` copy that used
+    to serve them no longer exists. Generate in development before deploying,
+    transport the cache into CI, or use CLI providers for cold deploys. A
+    warning is logged when an HTTP provider combines with unpublished originals.
+  - Incremental builds: pages/documents are force-rendered so tag emissions
+    are re-registered on every incremental build (rendering cost only; image
+    processing stays cached), and tags wire their input image into
+    `Jekyll::Regenerator#add_dependency` for precise invalidation.
+  - Image directory configuration is validated at build start: `originals`,
+    `output`, and `cache_dir` must be non-root, mutually disjoint
+    subdirectories inside the site source — `..` escapes, nesting in either
+    direction, and symlinked trees resolving outside the source are rejected
+    with a configuration error instead of silently corrupting filtering,
+    scanning, or cleanup. `pregenerate`/`publish_originals` are only honored
+    in the `imgflow:` section, never inherited from `shared_images_configs`.
+  - Boolean config keys (`image_modal`, `pregenerate`, `publish_originals`)
+    now reject non-boolean values with a configuration error instead of
+    silently coercing truthy/falsy input. `image_modal: "yes"` (or any
+    string/int) that used to be accepted now fails the build — use literal
+    `true`/`false`.
 
 ### Changed
 
@@ -24,6 +96,30 @@
 - Spec regexes `[^>]` → `[^<>]` in `html_generator_spec` — closes the
   `rb/polynomial-redos` CodeQL finding (quadratic scan on `<img` repeats);
   `<` cannot appear inside a tag, so matching is equivalent and linear.
+- `rake imgflow:clean` now resolves the site's output/cache configuration
+  deterministically: the Jekyll source is passed explicitly, since
+  `Jekyll::Configuration` is autoloaded and its defaults freeze the working
+  directory at first reference — in embedded contexts the task could read the
+  wrong project's `_config.yml` and clean the wrong directories.
+- Emitted URLs are now percent-encoded per path segment (RFC 3986
+  unreserved set) in a shared `JekyllImgFlow::UrlHelpers` module. Raw
+  filenames with spaces or commas emitted invalid `srcset` (whitespace
+  terminates a candidate, a comma splits them) so `<source>` variants
+  silently never loaded; `?`/`#` truncated any attribute, and `"`/`<`/`>`
+  could break out of the quoted attribute entirely — an attribute-injection
+  vector from a crafted filename. Covers `src`, `srcset`, `<source>`,
+  `href`, `data-*` variants, `direct_url`, `naked_srcset`, modal links, and
+  `PathResolver#build_url`; safe filenames pass through unchanged.
+- `BaseProvider#encode_file_url` encoded path segments with
+  `URI.encode_www_form_component`, which maps space to `+` — a literal plus
+  inside a URL path — so every spaced filename 404'd on imgproxy/weserv/
+  flyimg request URLs. It now shares `UrlHelpers.encode`.
+- `BuildTimeProcessor` now adopts components already stored on the site
+  (created when a generator or plugin renders Liquid before `pre_render`)
+  instead of overwriting them — their manifest page-usage registrations are
+  preserved. Per-build state (registration dedup, processing failures) is
+  reset in the new `after_reset` hook so adoption stays correct across
+  watch-mode rebuilds.
 
 ## [0.4.6] - 2026-11-16
 

@@ -78,6 +78,72 @@ RSpec.describe JekyllImgFlow::Config, :unit do
     end
   end
 
+  describe "usage-driven generation booleans" do
+    it "defaults pregenerate and publish_originals to false" do
+      empty_site = double("site", config: {})
+      cfg = described_class.new(empty_site)
+
+      expect(cfg.pregenerate).to be false
+      expect(cfg.publish_originals).to be false
+    end
+
+    it "preserves explicit true for both keys" do
+      true_site = double("site", config: {
+                           "imgflow" => { "pregenerate" => true, "publish_originals" => true }
+                         })
+      cfg = described_class.new(true_site)
+
+      expect(cfg.pregenerate).to be true
+      expect(cfg.publish_originals).to be true
+    end
+
+    it "ignores pregenerate/publish_originals in the shared_images_configs layer" do
+      # The shared layer is a jekyll_picture_tag compatibility mechanism and
+      # picture_tag has no such keys — values there must not activate
+      # ImgFlow-specific behavior unintentionally.
+      shared_site = double("site", config: {
+                             "shared_images_configs" => {
+                               "pregenerate" => true, "publish_originals" => true
+                             }
+                           })
+      cfg = described_class.new(shared_site)
+
+      expect(cfg.pregenerate).to be false
+      expect(cfg.publish_originals).to be false
+    end
+
+    it "still honors the keys in the imgflow section when shared layer also sets them" do
+      mixed_site = double("site", config: {
+                            "shared_images_configs" => { "pregenerate" => true },
+                            "imgflow" => { "pregenerate" => false }
+                          })
+      cfg = described_class.new(mixed_site)
+
+      expect(cfg.pregenerate).to be false
+    end
+
+    it "preserves explicit false (regression for cfg[key] || default)" do
+      false_site = double("site", config: {
+                            "imgflow" => { "pregenerate" => false, "publish_originals" => false,
+                                           "image_modal" => false }
+                          })
+      cfg = described_class.new(false_site)
+
+      expect(cfg.pregenerate).to be false
+      expect(cfg.publish_originals).to be false
+      expect(cfg.image_modal).to be false
+    end
+
+    it "rejects non-boolean values with a clear error" do
+      bad_site = double("site", config: {
+                          "imgflow" => { "publish_originals" => "yes" }
+                        })
+
+      expect { described_class.new(bad_site) }
+        .to raise_error(ArgumentError, /publish_originals must be true or false/)
+    end
+  end
+
   describe "default constants" do
     it "has default backend priority ordered by speed" do
       expect(described_class::DEFAULT_BACKEND_PRIORITY).to eq(

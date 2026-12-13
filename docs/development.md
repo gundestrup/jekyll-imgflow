@@ -13,7 +13,7 @@ rake                  # Full quality checks
 **See:** [ARCHITECTURE.md](ARCHITECTURE.md) for the full file tree, component
 architecture, and data flow. Key points:
 
-- **Two processing flows:** Build-Time (pre-generate defaults) and Runtime (on-demand)
+- **Usage-driven generation:** only files referenced by rendered tags are generated and published; `pregenerate: true` (development only) warms the cache without affecting what ships
 - **Providers:** Image processing backends (CLI tools and HTTP APIs)
 - **Tags:** Jekyll template tags for image optimization
 
