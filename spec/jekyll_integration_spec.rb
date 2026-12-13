@@ -265,6 +265,38 @@ RSpec.describe "Jekyll Integration", :integration, :system do
         # The HTML should contain the actual filename
         expect(result).to include(html_filename)
       end
+
+      it "emits percent-encoded URLs for filenames with spaces, commas and UTF-8" do
+        # End-to-end regression: every fixture in the suite has a clean name,
+        # so the raw-filename-in-srcset bug went undetected. A spaced filename
+        # stays spaced on disk; only the emitted URL is encoded.
+        spaced_name = "Første billede, test-#{test_image_name}"
+        FileUtils.cp(
+          File.join(test_site_dir, "assets/images/originals", test_image_name),
+          File.join(test_site_dir, "assets/images/originals", spaced_name)
+        )
+
+        tag = Jekyll::ImgflowTag.send(:new, "imgflow",
+                                      "\"#{spaced_name}\" width:400", tokens)
+        result = tag.render(context)
+
+        expect(result).to include("%C3%B8") # ø → UTF-8 percent bytes
+        expect(result).to include("%20")    # space
+        expect(result).to include("%2C")    # comma
+        expect(result).not_to include("Første billede")
+
+        urls = result.split('"')
+                     .select { |entry| entry.include?("/assets/images/") }
+        expect(urls).not_to be_empty
+        urls.each do |entry|
+          entry.split(",").each do |candidate|
+            url = candidate.strip.split.first # drop srcset width descriptors
+            expect(url).not_to match(/[\s,]/)
+            expect(File.exist?(File.join(site.source,
+                                         URI.decode_www_form_component(url)))).to be(true)
+          end
+        end
+      end
     end
   end
 end

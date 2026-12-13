@@ -3,7 +3,7 @@
 # Build-host tools: Chrome (CHROME_BIN), ffmpeg (libsvtav1), img2webp.
 set -eu
 dir="docs/assets"
-name="$(basename "$PWD" | tr "A-Z" "a-z")-demo"
+name="$(basename "$PWD" | tr "[:upper:]" "[:lower:]")-demo"
 chrome="${CHROME_BIN:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 [ -x "$chrome" ] || { echo "Chrome not found (set CHROME_BIN)" >&2; exit 1; }
 command -v ffmpeg >/dev/null 2>&1 || { echo "ffmpeg not found" >&2; exit 1; }

@@ -6,6 +6,7 @@ module JekyllImgFlow
   class HtmlGenerator
     include ModalWrapper
     include IntrinsicDimensions
+    include UrlHelpers
 
     # Markup formats accepted via `markup:` (see docs/usage/tag-options.md).
     # Unknown values fall back to `img`.
@@ -340,31 +341,6 @@ module JekyllImgFlow
            .gsub("'", "&#39;")
            .gsub("<", "&lt;")
            .gsub(">", "&gt;")
-    end
-
-    # Get correct path for HTML generation.
-    def html_path(relative_path)
-      path = "/#{relative_path.delete_prefix('/')}"
-      baseurl = html_baseurl
-      return path if baseurl.empty? || path == baseurl || path.start_with?("#{baseurl}/")
-
-      "#{baseurl}#{path}"
-    end
-
-    def html_baseurl
-      site = @context&.registers&.dig(:site) || @config&.site
-      baseurl = site&.config&.fetch("baseurl", "").to_s
-      normalized = baseurl.gsub(%r{\A/+|/+$}, "")
-      normalized.empty? ? "" : "/#{normalized}"
-    end
-
-    # Get absolute URL when needed (for direct_url format)
-    def absolute_url(relative_path)
-      return relative_path unless @context && @context.registers[:site]
-
-      site = @context.registers[:site]
-      base_url = site.config["url"] || "http://localhost:4000"
-      "#{base_url.chomp('/')}#{html_path(relative_path)}"
     end
   end
 end

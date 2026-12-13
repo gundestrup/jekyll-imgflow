@@ -138,7 +138,7 @@ CI and local development read the exact Ruby version from the committed
 
 Key points (see the linked doc for details):
 
-- **Two processing flows:** Build-Time (pre-generate defaults) and Runtime (on-demand specialized versions)
+- **Usage-driven generation:** only files referenced by rendered tags are generated and published — there is no bulk matrix generation and originals are not published by default. `pregenerate: true` (development only) warms the cache without affecting what ships; `publish_originals: true` opts back into publishing originals
 - **ManifestManager** is the single source of truth for image versions, persisted to `<source>/<cache_dir>/imgflow-manifest.json` (survives `_site` wipes and is excluded from Jekyll output/watch processing); per-version SHA-256 source digests drive cache invalidation
 - **ProviderRegistry** auto-discovers providers from `lib/jekyll-imgflow/providers/*.rb`; first available from `config.backend_priority` is used
 - **TagRegistry** auto-discovers tags from `lib/jekyll-imgflow/tags/*_tag.rb`

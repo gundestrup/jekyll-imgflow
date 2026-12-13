@@ -152,10 +152,9 @@ module JekyllImgFlow
         site = @config.site
         relative_path = relative_file_path(file_path, site)
 
-        # URL-encode each path segment to handle spaces and special characters
-        encoded_path = relative_path.split("/").map do |segment|
-          URI.encode_www_form_component(segment)
-        end.join("/")
+        # Percent-encode each path segment (RFC 3986 path encoding — spaces
+        # become %20; a form "+" would be a literal plus inside a path).
+        encoded_path = JekyllImgFlow::UrlHelpers.encode(relative_path)
 
         # Construct HTTP URL for the file
         # Use Jekyll server URL (localhost:4000 by default for development)

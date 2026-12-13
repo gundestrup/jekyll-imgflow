@@ -553,6 +553,111 @@ RSpec.describe "JekyllImgFlow::HtmlGenerator", :unit do
                                                    context, config)
       expect(generator.send(:html_path, "assets/img.webp")).to eq("/assets/img.webp")
     end
+
+    it "percent-encodes spaces and commas so srcset candidates stay valid" do
+      generator = JekyllImgFlow::HtmlGenerator.new(test_results, attributes, "img",
+                                                   context, config)
+      expect(generator.send(:html_path, "assets/img/niels start of NGRIP-400-abc123def.jpg"))
+        .to eq("/assets/img/niels%20start%20of%20NGRIP-400-abc123def.jpg")
+      expect(generator.send(:html_path, "assets/img/Maja, Andrew-150-abc123def.jpg"))
+        .to eq("/assets/img/Maja%2C%20Andrew-150-abc123def.jpg")
+    end
+
+    it "percent-encodes non-ASCII characters as UTF-8" do
+      generator = JekyllImgFlow::HtmlGenerator.new(test_results, attributes, "img",
+                                                   context, config)
+      expect(generator.send(:html_path, "assets/img/Førsteweekend 002-400-abc123def.jpg"))
+        .to eq("/assets/img/F%C3%B8rsteweekend%20002-400-abc123def.jpg")
+    end
+
+    it "keeps width descriptors intact for spaced filenames in srcset" do
+      results = [
+        "assets/images/optimized/dir/Glad baby-400-abc123def.jpg",
+        "assets/images/optimized/dir/Glad baby-800-def456abc.jpg"
+      ]
+      html = JekyllImgFlow::HtmlGenerator.generate(results, {}, "img", context, config)
+      expect(html).to include("Glad%20baby-400-abc123def.jpg 400w")
+      expect(html).to include("Glad%20baby-800-def456abc.jpg 800w")
+      expect(html).not_to include("Glad baby")
+    end
+
+    it "emits a single valid <source> candidate for comma-containing filenames" do
+      results = [
+        "assets/images/optimized/dir/Maja, Andrew og Hadrian-150-abc123def.webp",
+        "assets/images/optimized/dir/Maja, Andrew og Hadrian-150-abc123def.jpg"
+      ]
+      html = JekyllImgFlow::HtmlGenerator.generate(results, {}, "picture", context, config)
+      expect(html).to include('srcset="/assets/images/optimized/dir/' \
+                              'Maja%2C%20Andrew%20og%20Hadrian-150-abc123def.webp"')
+      expect(html).to include('src="/assets/images/optimized/dir/' \
+                              'Maja%2C%20Andrew%20og%20Hadrian-150-abc123def.jpg"')
+    end
+  end
+
+  describe "URL path encoding for valid filename characters" do
+    let(:generator) do
+      JekyllImgFlow::HtmlGenerator.new(test_results, attributes, "img", context, config)
+    end
+
+    # Filenames that are legal on disk but unsafe raw in markup: "?" and "#"
+    # truncate any URL, "," splits srcset candidates, whitespace terminates
+    # them, a backslash normalizes to "/", and '"' breaks out of the quoted
+    # attribute. Input is a filesystem path, never a pre-encoded URL.
+    {
+      "space" => ["dir/photo 1-400-abc123def.jpg", "dir/photo%201-400-abc123def.jpg"],
+      "comma" => ["dir/Maja, A-400-abc123def.jpg", "dir/Maja%2C%20A-400-abc123def.jpg"],
+      "fragment delimiter" => ["dir/photo #1-400-abc123def.jpg",
+                               "dir/photo%20%231-400-abc123def.jpg"],
+      "query delimiter" => ["dir/what?-400-abc123def.jpg", "dir/what%3F-400-abc123def.jpg"],
+      "ampersand" => ["dir/Q&A-400-abc123def.jpg", "dir/Q%26A-400-abc123def.jpg"],
+      "literal percent" => ["dir/100% legit-400-abc123def.jpg",
+                            "dir/100%25%20legit-400-abc123def.jpg"],
+      "apostrophe" => ["dir/it's-400-abc123def.jpg", "dir/it%27s-400-abc123def.jpg"],
+      "double quote" => ['dir/"quoted"-400-abc123def.jpg',
+                         "dir/%22quoted%22-400-abc123def.jpg"],
+      "angle brackets" => ["dir/<xss>-400-abc123def.jpg", "dir/%3Cxss%3E-400-abc123def.jpg"],
+      "plus and equals" => ["dir/a+b=c-400-abc123def.jpg", "dir/a%2Bb%3Dc-400-abc123def.jpg"],
+      "semicolon" => ["dir/semi;colon-400-abc123def.jpg", "dir/semi%3Bcolon-400-abc123def.jpg"],
+      "brackets" => ["dir/file[1]-400-abc123def.jpg", "dir/file%5B1%5D-400-abc123def.jpg"],
+      "backslash" => ['dir/back\slash-400-abc123def.jpg', "dir/back%5Cslash-400-abc123def.jpg"],
+      "2-byte UTF-8" => ["dir/café touché-400-abc123def.jpg",
+                         "dir/caf%C3%A9%20touch%C3%A9-400-abc123def.jpg"],
+      "3-byte UTF-8 (CJK)" => ["dir/日本語-400-abc123def.jpg",
+                               "dir/%E6%97%A5%E6%9C%AC%E8%AA%9E-400-abc123def.jpg"],
+      "4-byte UTF-8 (emoji)" => ["dir/emoji📸-400-abc123def.jpg",
+                                 "dir/emoji%F0%9F%93%B8-400-abc123def.jpg"]
+    }.each do |name, (input, expected)|
+      it "percent-encodes #{name} in emitted URLs" do
+        expect(generator.send(:html_path, "assets/images/optimized/#{input}"))
+          .to eq("/assets/images/optimized/#{expected}")
+      end
+    end
+
+    it "leaves RFC 3986 unreserved characters unencoded" do
+      expect(generator.send(:html_path, "assets/img/niels_and-marie.2006-400-abc123def.jpg"))
+        .to eq("/assets/img/niels_and-marie.2006-400-abc123def.jpg")
+      expect(generator.send(:html_path, "assets/img/~tilde-400-abc123def.jpg"))
+        .to eq("/assets/img/~tilde-400-abc123def.jpg")
+    end
+
+    it "cannot inject attributes through a crafted filename" do
+      results = ['assets/images/optimized/dir/x" onerror="alert(1)-400-abc123def.jpg']
+      html = JekyllImgFlow::HtmlGenerator.generate(results, {}, "img", context, config)
+      expect(html).not_to include('" onerror="')
+      expect(html).to include('src="/assets/images/optimized/dir/' \
+                              'x%22%20onerror%3D%22alert%281%29-400-abc123def.jpg"')
+    end
+
+    it "emits no unescaped URL delimiters anywhere in picture markup" do
+      results = [
+        "assets/images/optimized/dir/Q&A #1-400-abc123def.webp",
+        "assets/images/optimized/dir/Q&A #1-400-abc123def.jpg"
+      ]
+      html = JekyllImgFlow::HtmlGenerator.generate(results, {}, "picture", context, config)
+      expect(html).not_to match(/[?&#]/)
+      expect(html).not_to include("Q&A")
+      expect(html).to include("Q%26A%20%231")
+    end
   end
 
   describe "build_attributes edge cases" do
@@ -697,7 +802,11 @@ RSpec.describe "JekyllImgFlow::HtmlGenerator", :unit do
       expect(html).to include('data-imgflow-modal-formats="avif,webp,png"')
     end
 
-    it "uses the largest existing configured variant for modal href" do
+    it "never discovers modal candidates by scanning the filesystem" do
+      # Regression test for the removed modal scanner: files present in the output
+      # cache must NOT influence modal output. Scanning made rendered HTML depend
+      # on cache warmth (fresh CI vs warm dev emitted different candidates) and
+      # could construct URLs for files that do not exist in a deploy.
       Dir.mktmpdir do |source|
         output_dir = File.join(source, "assets/images/optimized")
         FileUtils.mkdir_p(output_dir)
@@ -718,8 +827,26 @@ RSpec.describe "JekyllImgFlow::HtmlGenerator", :unit do
         html = JekyllImgFlow::HtmlGenerator.generate(results, {}, "img", modal_context,
                                                      sized_config)
 
-        expect(html).to include('href="/assets/images/optimized/test-2000-a1b2c3d4e.jpg"')
+        expect(html).to include('href="/assets/images/optimized/test-200-a1b2c3d4e.jpg"')
+        expect(html).not_to include("test-2000-a1b2c3d4e")
       end
+    end
+
+    it "uses the largest explicitly generated modal_results variant for modal href" do
+      sized_config = double(
+        "config",
+        formats: %w[avif webp png jpg],
+        fallback_format: "jpg",
+        image_modal: true,
+        sizes: { "sm" => 400, "md" => 800, "lg" => 1200, "xl" => 2000 }
+      )
+      results = ["assets/images/optimized/test-200-a1b2c3d4e.jpg"]
+      attrs = { modal_results: ["assets/images/optimized/test-2000-a1b2c3d4e.jpg"] }
+
+      html = JekyllImgFlow::HtmlGenerator.generate(results, attrs, "img", context,
+                                                   sized_config)
+
+      expect(html).to include('href="/assets/images/optimized/test-2000-a1b2c3d4e.jpg"')
     end
 
     it "wraps picture element in modal trigger" do

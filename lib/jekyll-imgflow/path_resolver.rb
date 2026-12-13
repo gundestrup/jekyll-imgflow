@@ -113,7 +113,7 @@ module JekyllImgFlow
     def build_url(relative_path, site)
       base_url = site.config["url"] || "http://localhost:4000"
       baseurl = site.config["baseurl"] || ""
-      "#{base_url}#{baseurl}/#{relative_path}"
+      "#{base_url}#{baseurl}/#{JekyllImgFlow::UrlHelpers.encode(relative_path)}"
     end
 
     # Get relative path from site destination

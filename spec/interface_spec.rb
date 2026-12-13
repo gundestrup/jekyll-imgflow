@@ -35,7 +35,8 @@ RSpec.describe "interface manifest" do
     end
     read.uniq!
     read -= %w[imgflow shared_images_configs] # section names, not keys
-    expected = (JekyllImgFlow::Config::CORE_CONFIG_DEFAULTS.keys + read).uniq.sort
+    expected = (JekyllImgFlow::Config::CORE_CONFIG_DEFAULTS.keys +
+                JekyllImgFlow::Config::BOOLEAN_CONFIG_DEFAULTS.keys + read).uniq.sort
     expect(interface.dig("config", "imgflow")).to eq(expected)
   end
 

@@ -6,46 +6,43 @@ module JekyllImgFlow
   class BuildTimeProcessor
     def initialize(site)
       @site = site
-      @config = Config.new(site)
-      @manifest = ManifestManager.new(site)
-      @path_resolver = PathResolver.new(@config)
-      @registry = ProviderRegistry.new(@config)
 
-      # Initialize operation processor with current provider
-      provider = @registry.current_provider
-      @operation_processor = OperationProcessor.new(provider, @path_resolver, @manifest, @config) if provider
+      # Adopt existing components instead of overwriting them: a generator
+      # that renders Liquid early can invoke the tag before pre_render, and
+      # its manifest page-usage registrations live in those instances.
+      # Per-build state (registration dedup, processing failures) is reset
+      # separately in the after_reset hook, so reuse is safe across rebuilds.
+      # Incomplete component hashes (never produced by the gem itself) fall
+      # back to a fresh build.
+      components = site.imgflow_components
+      if components.is_a?(Hash) && components[:config] && components[:manifest]
+        adopt_components(components)
+      else
+        build_components
+      end
 
-      # Initialize batch manager
       @batch_manager = BatchManager.new(@operation_processor)
-
-      # Store all components in site for sharing with ImgFlow tag
-      @filename_generator = JekyllImgFlow::FilenameGenerator.new
-
-      @site.imgflow_components = {
-        config: @config,
-        manifest: @manifest,
-        path_resolver: @path_resolver,
-        filename_generator: @filename_generator,
-        registry: @registry,
-        provider: provider,
-        operation_processor: @operation_processor,
-        stats: @operation_processor&.stats,
-        preset_manager: JekyllImgFlow::PresetManager.new(@site, @config)
-      }
     end
 
-    # Process all changed images in originals folder
+    # Run manifest maintenance on every build, then optionally warm the matrix
+    # cache. Manifest maintenance is cheap and provider-independent; bulk
+    # matrix generation only happens in development with `pregenerate: true`.
     def process_changed_images
-      return { completed: 0, failed: 0 } unless @operation_processor
-
       Jekyll.logger.info "🔄 BuildTimeProcessor: Processing changed images"
 
       # Get all original images
       original_paths = find_original_images
       Jekyll.logger.info "📸 Found #{original_paths.length} original images"
 
-      # Clean up manifest entries for deleted originals
+      # Manifest maintenance runs on every build, with or without a provider:
+      # deleted-original cleanup and page-usage resets must not be skipped.
       prepare_manifest(original_paths)
+
+      unless pregenerate_enabled? && @operation_processor
+        Jekyll.logger.debug "⏭️  BuildTimeProcessor: matrix generation skipped " \
+                            "(usage-driven generation — variants are created on demand)"
+        return { completed: 0, failed: 0 }
+      end
 
       # Build tasks for each original image
       queue_default_tasks(original_paths)
@@ -63,13 +60,62 @@ module JekyllImgFlow
       results
     end
 
+    # Matrix cache warming is a development-only legacy opt-in. Production
+    # always generates on demand.
+    def pregenerate_enabled?
+      Jekyll.env == "development" && @config.pregenerate
+    end
+
     private
+
+    def adopt_components(components)
+      @config = components[:config]
+      @manifest = components[:manifest]
+      @path_resolver = components[:path_resolver]
+      @registry = components[:registry]
+      @operation_processor = components[:operation_processor]
+      @filename_generator = components[:filename_generator]
+    end
+
+    def build_components
+      @config = Config.new(@site)
+      @manifest = ManifestManager.new(@site)
+      @path_resolver = PathResolver.new(@config)
+      @registry = ProviderRegistry.new(@config)
+
+      # Initialize operation processor with current provider
+      provider = @registry.current_provider
+      @operation_processor = OperationProcessor.new(provider, @path_resolver, @manifest, @config) if provider
+
+      # Store all components in site for sharing with ImgFlow tag
+      @filename_generator = JekyllImgFlow::FilenameGenerator.new
+
+      @site.imgflow_components = {
+        config: @config,
+        manifest: @manifest,
+        path_resolver: @path_resolver,
+        filename_generator: @filename_generator,
+        registry: @registry,
+        provider: provider,
+        operation_processor: @operation_processor,
+        stats: @operation_processor&.stats,
+        preset_manager: JekyllImgFlow::PresetManager.new(@site, @config)
+      }
+    end
 
     def prepare_manifest(original_paths)
       originals_dir = File.join(@site.source, @config.originals)
-      current_originals = original_paths.map { |path| path.sub("#{originals_dir}/", "") }
-      @manifest.cleanup_deleted_originals(current_originals)
-      @manifest.cleanup_obsolete_defaults(expected_default_operations)
+      if Dir.exist?(originals_dir)
+        current_originals = original_paths.map { |path| path.sub("#{originals_dir}/", "") }
+        @manifest.cleanup_deleted_originals(current_originals)
+      elsif @config.originals
+        Jekyll.logger.warn "⚠️  ImgFlow: originals directory missing (#{originals_dir}) — " \
+                           "skipping deleted-original cleanup to protect the manifest/cache."
+      end
+      # Obsolete-default cleanup is only meaningful when the matrix is
+      # authoritative; in on-demand mode a configured size/format change does
+      # not prove a variant is unused.
+      @manifest.cleanup_obsolete_defaults(expected_default_operations) if pregenerate_enabled?
       @manifest.reset_page_usage unless incremental_build?
     end
 

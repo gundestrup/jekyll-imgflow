@@ -51,20 +51,20 @@ RSpec.describe "Provider Real-World Integration with TestPictures Validation", :
           FileUtils.rm_rf(@site_dir) if @site_dir
         end
 
-        it "generates expected TestPictures filenames with #{provider}" do
+        it "generates the tag-emitted width variant for each image with #{provider}" do
           files = optimized_files_for(@site_dir)
           expect(files.length).to be > 0
 
-          @images.each do |image|
-            image_name = image
-            expected_filenames = expected_filenames_for(image_name)
-
-            expected_filenames.each do |expected_filename|
-              full_path = File.join(@site_dir, "_site", "assets", "images", "optimized",
-                                    expected_filename)
-              expect(File.exist?(full_path)).to be true,
-                                                   "Expected file not found: #{expected_filename} for provider #{provider}"
+          # Usage-driven generation: the lane tags pin `width:800 format:webp`, so
+          # exactly that variant (plus a modal candidate) is generated — not the
+          # size/format matrix. Verify by filename pattern: <stem>-800-<hash>.webp.
+          @images.each do |image_name|
+            stem = File.basename(image_name, ".*")
+            matches = files.select do |f|
+              File.basename(f).match?(/\A#{Regexp.escape(stem)}-800-[a-f0-9]{9}\.webp\z/)
             end
+            expect(matches).not_to be_empty,
+                                   "No width-800 webp variant for #{image_name} (#{provider})"
           end
         end
 
@@ -78,16 +78,16 @@ RSpec.describe "Provider Real-World Integration with TestPictures Validation", :
           validate_jpt_hash_patterns(files)
         end
 
-        it "generates multiple formats per image" do
-          files_by_image = optimized_files_for(@site_dir).group_by do |file|
-            File.basename(file).split("-").first
-          end
+        it "does not bulk-generate formats the tags did not emit" do
+          # Usage-driven generation is the core contract: only files referenced by
+          # rendered tags reach _site. The lane tags pin format:webp, so no avif,
+          # png or jpg variants may exist — the old build-time matrix is gone.
+          files = optimized_files_for(@site_dir)
+          expect(files.length).to be > 0
 
-          files_by_image.each_value do |variants|
-            formats = variants.map { |f| File.extname(f)[1..] }
-            formats.uniq!
-            expect(formats.length).to be >= 2
-          end
+          non_webp = files.reject { |f| File.extname(f) == ".webp" }
+          expect(non_webp).to be_empty,
+                              "Unrequested matrix formats reached _site: #{non_webp.first(5).join(', ')}"
         end
 
         it "handles different image types from TestPictures" do

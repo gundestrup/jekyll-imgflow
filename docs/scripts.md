@@ -20,7 +20,14 @@ ruby scripts/test_html_generator.rb    # Test HTML generation
 ```bash
 ./scripts/run_tests.sh                # Run test suite
 ruby scripts/test_logger.rb status    # Show test status
-ruby scripts/performance_benchmark.rb # Run performance tests
+```
+
+### Maintenance Tools
+
+```bash
+npm run audit                         # Dependency vulnerability audit gate
+rake docs:demo                        # Regenerate docs/assets demo captures
+                                      # (needs Chrome, ffmpeg, img2webp)
 ```
 
 ### Cleanup Tools
@@ -55,7 +62,8 @@ bin/install-hooks.sh                  # Enable tracked bin/hooks/ via core.hooks
 | `test_html_generator.rb` | HTML generation | `ruby scripts/test_html_generator.rb` |
 | `run_tests.sh` | Test runner | `./scripts/run_tests.sh` |
 | `test_logger.rb` | Test status | `ruby scripts/test_logger.rb status` |
-| `performance_benchmark.rb` | Performance | `ruby scripts/performance_benchmark.rb` |
+| `npm-audit.mjs` | Dependency audit gate | `npm run audit` |
+| `docs-demo.sh` | Demo capture generation | `rake docs:demo` |
 | `cleanup_test_artifacts.rb` | Cleanup | `ruby scripts/cleanup_test_artifacts.rb` |
 | `imgflow_migrate_presets` | Preset migration | `bin/imgflow_migrate_presets` |
 | `install-hooks.sh` | Git hooks setup | `bin/install-hooks.sh` |
@@ -92,14 +100,8 @@ bundle exec rspec spec/picture_tag_*_spec.rb
 ## Performance Testing
 
 ```bash
-# Quick performance check
-ruby scripts/performance_benchmark.rb
-
-# Or via Rake task
-rake performance_benchmark
-
-# Or via RSpec
-PERFORMANCE=true rake performance_test
+# Run the performance benchmark spec (sequential, with profiling)
+rake spec_performance
 
 # View results
 cat docs/performance/README.Performance.md

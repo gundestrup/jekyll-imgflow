@@ -99,8 +99,12 @@ module JekyllImgFlow
       variants[modal_fallback_format] || @results.last
     end
 
+    # Modal candidates are exactly the explicitly generated modal results plus
+    # the tag's own results — never a filesystem scan. Scanning made rendered
+    # output depend on cache warmth (fresh CI vs warm dev emitted different
+    # candidates) and could construct URLs for files that do not exist.
     def modal_variants
-      candidates = @attributes[:modal_results] + @results + generated_modal_results
+      candidates = @attributes[:modal_results] + @results
       max_width = modal_max_width
 
       candidates.each_with_object({}) do |result, variants|
@@ -120,36 +124,6 @@ module JekyllImgFlow
       return unless @config.respond_to?(:sizes)
 
       @config.sizes.values.max
-    end
-
-    def generated_modal_results
-      return [] unless @config && @context&.registers&.key?(:site)
-
-      result = @results.first
-      parsed = JekyllImgFlow::FilenameGenerator.new.parse_filename(File.basename(result))
-      return [] if parsed.empty?
-
-      site = @context.registers[:site]
-      directory = File.join(site.source, File.dirname(result.delete_prefix("/")))
-      return [] unless File.directory?(directory)
-
-      max_width = @config.sizes.values.max
-      Dir.children(directory).filter_map do |filename|
-        matching_variant_path(filename, parsed, max_width, result)
-      end
-    rescue Errno::ENOENT
-      []
-    end
-
-    # Return the output path for +filename+ when it is a variant of the same
-    # image (same base name and content hash) within the max configured width.
-    def matching_variant_path(filename, parsed, max_width, result)
-      candidate = JekyllImgFlow::FilenameGenerator.new.parse_filename(filename)
-      return unless candidate[:base_name] == parsed[:base_name]
-      return unless candidate[:hash] == parsed[:hash]
-      return if max_width && candidate[:width] > max_width
-
-      File.join(File.dirname(result), filename)
     end
 
     def modal_width(result)

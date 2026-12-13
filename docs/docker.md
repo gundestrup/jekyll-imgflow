@@ -114,6 +114,26 @@ imgflow:
    - Uses Docker services for processing
    - Saves to `assets/images/optimized/`
 
+> **Important — HTTP providers are a warm-cache mechanism.** Imgproxy, Weserv
+> and Flyimg fetch originals **over HTTP**, not from disk. With
+> `publish_originals: false` (the default) the `_site` copy that used to serve
+> them is gone, so a processing cache miss cannot succeed over plain HTTP.
+>
+> What this means in practice:
+>
+> - **Development is the generation step.** Run your dev build after adding or
+>   editing images; cache validation is digest/disk-based, so once a variant is
+>   cached the provider is never invoked again.
+> - **Deploys reuse the cache.** Build locally and upload `_site`, or transport
+>   `assets/images/optimized/` and `.cache/imgflow/` into CI explicitly (both
+>   are commonly gitignored — arrange cache transport yourself). A production
+>   build that hits a cache miss requiring an HTTP provider **fails loudly**
+>   rather than silently shipping broken images.
+> - **Cold deploys need CLI providers.** There is no server hosting brand-new
+>   originals during a cold CI build — this has never worked for HTTP providers,
+>   even before originals became unpublished. Use sharp/libvips/imagemagick for
+>   cold-build pipelines.
+
 ### Testing Services
 
 ```bash

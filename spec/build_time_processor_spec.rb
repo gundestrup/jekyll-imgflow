@@ -9,8 +9,12 @@ RSpec.describe JekyllImgFlow::BuildTimeProcessor, :unit do
     create_test_jekyll_site(@test_site_dir, :imgflow_only,
                             { test_images: TestPictures.get(:default_multi) })
 
-    # Create actual site object
+    # Create actual site object. This spec exercises the matrix-generation
+    # machinery, which is a development-only legacy opt-in: enable `pregenerate`
+    # explicitly. Default behavior (no bulk generation) is covered in the
+    # "usage-driven default" describe block below.
     site_config = TEST_CONFIG.dup
+    site_config["imgflow"] = TEST_CONFIG["imgflow"].merge("pregenerate" => true)
     site_config["destination"] = File.join(@test_site_dir, "_site")
     site_config["source"] = @test_site_dir
     @site = Jekyll::Site.new(Jekyll.configuration(site_config))
@@ -85,6 +89,54 @@ RSpec.describe JekyllImgFlow::BuildTimeProcessor, :unit do
     end
   end
 
+  # Fact 17: a generator that renders Liquid early invokes the tag before
+  # pre_render, so the tag's lazily created components already hold manifest
+  # page-usage state when BuildTimeProcessor is constructed. Overwriting them
+  # mid-build loses that state — initialization must adopt, not replace.
+  describe "component adoption" do
+    around do |example|
+      original = site.imgflow_components
+      example.run
+    ensure
+      site.imgflow_components = original
+    end
+
+    it "adopts existing complete components instead of overwriting them" do
+      described_class.new(site)
+      components = site.imgflow_components
+      manifest = components[:manifest]
+
+      second = described_class.new(site)
+
+      expect(site.imgflow_components).to equal(components)
+      expect(second.instance_variable_get(:@manifest)).to equal(manifest)
+    end
+
+    it "preserves in-memory manifest state registered before pre_render" do
+      described_class.new(site)
+      manifest = site.imgflow_components[:manifest]
+      manifest.register_version("state-probe.jpg", "/optimized/state-probe-400.webp",
+                                { width: 400, format: "webp" }, :specialized, "index.md",
+                                "digest-probe", "sharp")
+      state_before = manifest.instance_variable_get(:@manifest)["state-probe.jpg"]
+
+      described_class.new(site)
+
+      state_after = site.imgflow_components[:manifest].instance_variable_get(:@manifest)["state-probe.jpg"]
+      expect(state_after).not_to be_nil
+      expect(state_after).to eq(state_before)
+    end
+
+    it "rebuilds components when the existing hash is incomplete" do
+      site.imgflow_components = { manifest: :bogus }
+
+      described_class.new(site)
+
+      expect(site.imgflow_components[:config]).to be_a(JekyllImgFlow::Config)
+      expect(site.imgflow_components[:manifest]).to be_a(JekyllImgFlow::ManifestManager)
+    end
+  end
+
   describe "#process_changed_images" do
     it "processes all original images" do
       results = processor.process_changed_images
@@ -92,6 +144,63 @@ RSpec.describe JekyllImgFlow::BuildTimeProcessor, :unit do
       expect(results).to be_a(Hash)
       expect(results).to include(:completed, :failed)
       expect(results[:completed]).to be > 0
+    end
+
+    it "queues the full size×format matrix for every original" do
+      components = get_processor_components(processor)
+      queued = []
+      allow(components[:batch_manager]).to receive(:add_tasks) { |tasks| queued.concat(tasks) }
+
+      processor.process_changed_images
+
+      images = TestPictures.get(:default_multi).length
+      matrix_size = config.sizes.length * config.formats.length
+      expect(queued.length).to eq(images * matrix_size)
+
+      widths = queued.map { |task| task[:params][:width] }.uniq.sort
+      formats = queued.map { |task| task[:params][:format] }.uniq.sort
+      expect(widths).to eq(config.sizes.values.sort)
+      expect(formats).to eq(config.formats.sort)
+      expect(queued.map { |task| task[:params][:quality] }.uniq).to eq([config.quality])
+    end
+
+    it "warms real files into the source output directory without mocks" do
+      # Self-contained: the shared site above has mocked/manipulated state.
+      # One small image, one size, one format keeps real processing cheap —
+      # this test exists to prove the matrix path produces actual files,
+      # which the batch-manager mocks elsewhere in this file cannot show.
+      cli_name = TestEnvironment::CLI_PROVIDERS.find do |name|
+        provider_available_for_test?(name)
+      end
+      skip "no CLI provider available" unless cli_name
+
+      dir = create_test_dir("btp_real_matrix")
+      originals = File.join(dir, "assets/images/originals")
+      FileUtils.mkdir_p(originals)
+      FileUtils.cp(File.join(TestPictures::FIXTURES_DIR, "artificial-small.jpg"),
+                   File.join(originals, "real.jpg"))
+
+      real_config = TEST_CONFIG.dup
+      real_config["imgflow"] = TEST_CONFIG["imgflow"].merge(
+        "pregenerate" => true,
+        "sizes" => { "sm" => 100 },
+        "formats" => %w[webp],
+        "backend_priority" => [cli_name.downcase]
+      )
+      real_config["source"] = dir
+      real_config["destination"] = File.join(dir, "_site")
+      real_site = Jekyll::Site.new(Jekyll.configuration(real_config))
+
+      results = described_class.new(real_site).process_changed_images
+
+      expect(results[:completed]).to be > 0
+      generated = Dir.glob(File.join(dir, TEST_CONFIG["imgflow"]["output"], "**", "*"))
+                     .select { |f| File.file?(f) }
+      expect(generated).not_to be_empty,
+                               "matrix generation reported completions but produced no files"
+      expect(generated.length).to eq(1)
+    ensure
+      FileUtils.rm_rf(dir) if dir
     end
 
     it "calls batch manager to add tasks and process" do
@@ -515,6 +624,67 @@ RSpec.describe JekyllImgFlow::BuildTimeProcessor, :unit do
         result = processor.send(:needs_processing?, non_existent_path)
         expect(result).to be(true).or(be(false))
       end
+    end
+  end
+
+  describe "usage-driven default behavior (pregenerate false)" do
+    before(:all) do
+      @ud_site_dir = create_test_dir("build_time_processor_usage_driven")
+      create_test_jekyll_site(@ud_site_dir, :imgflow_only,
+                              { test_images: TestPictures.get(:default_multi) })
+
+      ud_config = TEST_CONFIG.dup
+      ud_config["imgflow"] = TEST_CONFIG["imgflow"].merge("pregenerate" => false)
+      ud_config["destination"] = File.join(@ud_site_dir, "_site")
+      ud_config["source"] = @ud_site_dir
+      @ud_site = Jekyll::Site.new(Jekyll.configuration(ud_config))
+    end
+
+    let(:ud_processor) { described_class.new(@ud_site) }
+
+    it "skips matrix generation by default in development" do
+      allow(Jekyll).to receive(:env).and_return("development")
+      components = get_processor_components(ud_processor)
+
+      expect(components[:batch_manager]).not_to receive(:add_tasks)
+
+      results = ud_processor.process_changed_images
+      expect(results).to eq({ completed: 0, failed: 0 })
+    end
+
+    it "skips matrix generation in production even with pregenerate true" do
+      allow(Jekyll).to receive(:env).and_return("production")
+      components = get_processor_components(processor)
+
+      expect(components[:batch_manager]).not_to receive(:add_tasks)
+
+      processor.process_changed_images
+    end
+
+    it "still runs manifest maintenance without a provider or generation" do
+      allow(Jekyll).to receive(:env).and_return("development")
+      manifest = ud_processor.instance_variable_get(:@manifest)
+
+      expect(manifest).to receive(:reset_page_usage).at_least(:once).and_call_original
+
+      ud_processor.process_changed_images
+    end
+
+    it "does not wipe the manifest when the originals directory is missing" do
+      allow(Jekyll).to receive(:env).and_return("development")
+      empty_dir = create_test_dir("build_time_processor_no_originals")
+      File.write(File.join(empty_dir, "_config.yml"), "---\n")
+      cfg = TEST_CONFIG.dup
+      cfg["imgflow"] = TEST_CONFIG["imgflow"].merge("pregenerate" => false)
+      cfg["destination"] = File.join(empty_dir, "_site")
+      cfg["source"] = empty_dir
+      bare_site = Jekyll::Site.new(Jekyll.configuration(cfg))
+      bare_processor = described_class.new(bare_site)
+      manifest = bare_processor.instance_variable_get(:@manifest)
+
+      expect(manifest).not_to receive(:cleanup_deleted_originals)
+
+      bare_processor.process_changed_images
     end
   end
 end

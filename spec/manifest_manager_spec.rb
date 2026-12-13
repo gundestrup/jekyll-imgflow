@@ -533,6 +533,46 @@ RSpec.describe JekyllImgFlow::ManifestManager, :unit do
       manifest_manager.cleanup_deleted_originals([original_name])
       expect(manifest_manager.versions?(original_name)).to be true
     end
+
+    it "never purges inputs outside the originals directory (D5 external lifecycle)" do
+      # External inputs are read-only: they are not scanned as originals, so
+      # deleted-original cleanup must never mistake them for deleted originals.
+      external_rel = "assets/other/external.jpg"
+      external_abs = File.join(@site.source, external_rel)
+      FileUtils.mkdir_p(File.dirname(external_abs))
+      FileUtils.cp(File.join(@site.source, @config.originals, original_name), external_abs)
+
+      manifest_manager.register_version(external_rel, "/#{@config.output}/ext/out.webp",
+                                        { width: 800 }, :specialized, nil)
+
+      # The scan list contains real originals only — the external input is not in it
+      manifest_manager.cleanup_deleted_originals([original_name])
+
+      expect(manifest_manager.versions?(external_rel)).to be true
+    ensure
+      FileUtils.rm_f(external_abs)
+    end
+
+    it "marks external inputs at first registration" do
+      external_rel = "assets/other/marked.jpg"
+      external_abs = File.join(@site.source, external_rel)
+      FileUtils.mkdir_p(File.dirname(external_abs))
+      FileUtils.cp(File.join(@site.source, @config.originals, original_name), external_abs)
+
+      manifest_manager.register_version(external_rel, "/#{@config.output}/ext/marked.webp",
+                                        { width: 800 }, :specialized, nil)
+
+      expect(manifest_manager.instance_variable_get(:@manifest)[external_rel]["external"]).to be true
+    ensure
+      FileUtils.rm_f(external_abs)
+    end
+
+    it "does not mark ordinary originals as external" do
+      manifest_manager.register_version(original_name, "/tmp/out2.jpg",
+                                        { width: 800 }, :default, nil)
+
+      expect(manifest_manager.instance_variable_get(:@manifest)[original_name]["external"]).to be false
+    end
   end
 
   describe "#cleanup_obsolete_defaults" do

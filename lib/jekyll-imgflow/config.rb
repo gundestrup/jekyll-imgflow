@@ -21,6 +21,15 @@ module JekyllImgFlow
     # All other formats in `formats` get <source> tags for browsers that support them.
     DEFAULT_FALLBACK_FORMAT = "jpg"
     DEFAULT_IMAGE_MODAL = true
+    # Usage-driven generation is the default: the full size/format matrix is
+    # not bulk-generated. `pregenerate: true` opts into matrix cache warming
+    # in development only.
+    DEFAULT_PREGENERATE = false
+    # Originals are inputs, not output: they are filtered out of the publishable
+    # static-file set by default. `publish_originals: true` opts back into
+    # publishing the whole configured originals directory.
+    DEFAULT_PUBLISH_ORIGINALS = false
+    DEFAULT_CACHE_DIR = ".cache/imgflow"
 
     # Core config keys mapped to their defaults (assigned as @ivar per key).
     CORE_CONFIG_DEFAULTS = {
@@ -34,10 +43,25 @@ module JekyllImgFlow
       "fallback_format" => DEFAULT_FALLBACK_FORMAT
     }.freeze
 
+    # Boolean config keys with their defaults. These must be read with
+    # `cfg.fetch` rather than `cfg[key] || default`, which would turn an
+    # explicit `false` back into `true`.
+    BOOLEAN_CONFIG_DEFAULTS = {
+      "image_modal" => DEFAULT_IMAGE_MODAL,
+      "pregenerate" => DEFAULT_PREGENERATE,
+      "publish_originals" => DEFAULT_PUBLISH_ORIGINALS
+    }.freeze
+
+    # ImgFlow-specific behavior keys are not inherited from the shared
+    # jekyll_picture_tag compatibility layer — picture_tag has no such keys,
+    # so values there would activate ImgFlow behavior unintentionally.
+    IMGFLOW_ONLY_KEYS = %w[pregenerate publish_originals].freeze
+
     attr_reader :site, :originals, :output, :input_formats, :sizes, :formats,
                 :quality, :backend_priority, :imgproxy_url,
                 :weserv_url, :flyimg_url,
-                :optimize_qualities, :fallback_format, :image_modal
+                :optimize_qualities, :fallback_format, :image_modal,
+                :pregenerate, :publish_originals
 
     def initialize(site)
       @site = site
@@ -52,7 +76,9 @@ module JekyllImgFlow
       CORE_CONFIG_DEFAULTS.each do |key, default|
         instance_variable_set("@#{key}", cfg[key] || default)
       end
-      @image_modal = cfg.fetch("image_modal", DEFAULT_IMAGE_MODAL)
+      BOOLEAN_CONFIG_DEFAULTS.each do |key, default|
+        instance_variable_set("@#{key}", strict_boolean(cfg, key, default))
+      end
     end
 
     def assign_provider_config(cfg)
@@ -72,7 +98,7 @@ module JekyllImgFlow
     end
 
     def cache_dir
-      merged_config["cache_dir"] || ".cache/imgflow"
+      merged_config["cache_dir"] || DEFAULT_CACHE_DIR
     end
 
     def docker_config
@@ -107,44 +133,20 @@ module JekyllImgFlow
       end
     end
 
-    # Format validation methods
-    def supported_input_format?(format)
-      normalized_format = format.to_s.downcase.delete(".")
-      @input_formats.map(&:downcase).include?(normalized_format)
-    end
-
-    def supported_output_format?(format)
-      normalized_format = format.to_s.downcase.delete(".")
-      @formats.map(&:downcase).include?(normalized_format)
-    end
-
-    def validate_input_format!(format)
-      return if supported_input_format?(format)
-
-      raise ArgumentError,
-            "Unsupported input format '#{format}'. Supported formats: #{@input_formats.join(', ')}"
-    end
-
-    def validate_output_format!(format)
-      return if supported_output_format?(format)
-
-      raise ArgumentError,
-            "Unsupported output format '#{format}'. Supported formats: #{@formats.join(', ')}"
-    end
-
-    # Get normalized format lists
-    def normalized_input_formats
-      @input_formats.map(&:downcase)
-    end
-
-    def normalized_output_formats
-      @formats.map(&:downcase)
-    end
-
     private
 
+    # Read a boolean config key, rejecting non-boolean values rather than
+    # silently coercing them.
+    def strict_boolean(cfg, key, default)
+      value = cfg.fetch(key, default)
+      return value if [true, false].include?(value)
+
+      raise ArgumentError,
+            "imgflow.#{key} must be true or false, got: #{value.inspect}"
+    end
+
     def merged_config
-      shared = @site.config["shared_images_configs"] || {}
+      shared = (@site.config["shared_images_configs"] || {}).except(*IMGFLOW_ONLY_KEYS)
       overrides = @site.config["imgflow"] || {}
       shared.merge(overrides)
     end

@@ -5,6 +5,8 @@ require "fastimage"
 
 module Jekyll
   class ImgflowTag < Liquid::Tag
+    include JekyllImgFlow::TagRenderHelpers
+
     def initialize(tag_name, markup, tokens)
       super
       @markup = markup.strip
@@ -32,6 +34,7 @@ module Jekyll
       # Handle errors gracefully - don't crash the build for one image
       Jekyll.logger.error "ImgFlow Error: #{e.message}"
       Jekyll.logger.debug "ImgFlow Backtrace: #{e.backtrace.first(5).join("\n")}"
+      record_processing_failure(context, e)
       "<!-- ImgFlow Error: #{e.message} -->"
     end
 
@@ -75,26 +78,11 @@ module Jekyll
       site = context.registers[:site]
       input_path = resolve_input_path(parsed[:image_path], site, components[:config])
       original_name = original_image_name(input_path, site, components[:config])
+      register_image_dependency(site, context, input_path)
       page_path = page_identifier(context.registers[:page])
       results, modal_results = process_image_variants(components, parsed, original_name, input_path,
                                                       page_path)
       render_processed_results(results, modal_results, parsed, site, context)
-    end
-
-    def resolve_input_path(image_path, site, config)
-      input_path = resolve_image_path(image_path, site, config)
-      raise ArgumentError, "Input image file not found: #{input_path}" unless File.file?(input_path)
-
-      input_path
-    end
-
-    def original_image_name(input_path, site, config)
-      originals_dir = File.join(site.source, config.originals)
-      input_path.sub("#{originals_dir}/", "")
-    end
-
-    def page_identifier(page)
-      (page && (page["path"] || page["url"] || page["name"])) || "unknown"
     end
 
     def process_image_variants(components, parsed, original_name, input_path, page_path)
@@ -102,13 +90,21 @@ module Jekyll
       return [[input_path], []] if operations.empty?
 
       operation = operations.first
-      results = process_variants(components, operation, original_name, input_path, page_path)
+      results = process_variants(components, operation, parsed, original_name, input_path, page_path)
       modal_results = process_modal_variants(components, operation, parsed, original_name,
                                              input_path, page_path)
       [results, modal_results]
     end
 
     def render_processed_results(results, modal_results, parsed, site, context)
+      # Everything a rendered tag emits must reach _site: register each file
+      # (optimized variants, cache hits, original fallbacks, modal candidates)
+      # explicitly. The output directory is excluded from normal collection,
+      # and originals are filtered out when publish_originals is false.
+      (results + modal_results).uniq.each do |result|
+        JekyllImgFlow::StaticFileRegistrar.register(site, result)
+      end
+
       relative_results = results.uniq.map { |result| relative_result_path(result, site) }
       relative_modal_results = modal_results.uniq.map do |result|
         relative_result_path(result, site)
@@ -152,20 +148,28 @@ module Jekyll
       modal.nil? ? (config.respond_to?(:image_modal) && config.image_modal) : modal.to_s == "true"
     end
 
-    def process_variants(components, operation, original_name, input_path, page_path)
+    def process_variants(components, operation, parsed, original_name, input_path, page_path)
       params = operation[:params].dup
       formats = Array(params.delete(:formats) || params[:format])
-      # When no format is explicitly specified, generate all configured formats
-      # (avif, webp, png, jpg) so browsers get a <picture> with <source> tags for
-      # modern formats and an <img> fallback. This applies to both default-width
-      # versions (which find pre-generated files in the manifest cache) and
-      # specialized versions (which are generated on-demand).
-      formats = components[:config].formats if formats.empty?
+      formats = requested_formats_for_markup(parsed, params, components[:config]) if formats.empty?
 
       formats.map do |format|
         variant_params = params.dup
         variant_params[:format] = format
         process_variant(components, operation, variant_params, original_name, input_path, page_path)
+      end
+    end
+
+    # Markup-aware format selection. Picture/srcset markup references every
+    # configured format, so all of them are generated. `direct_url` emits
+    # exactly one URL in a context without format negotiation, so an
+    # unspecified format generates only the configured `fallback_format`
+    # file it emits — never the whole matrix.
+    def requested_formats_for_markup(parsed, params, config)
+      if parsed[:markup_format] == "direct_url"
+        [(params[:format] || config.fallback_format).to_s]
+      else
+        config.formats
       end
     end
 
