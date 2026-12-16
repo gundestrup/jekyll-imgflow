@@ -38,6 +38,8 @@ GEM
     ffi (1.17.4-arm64-darwin)
     ffi (1.17.4-x86_64-linux-gnu)
     forwardable-extended (2.6.0)
+    google-protobuf (4.37.0)
+      rake (~> 13.3)
     google-protobuf (4.37.0-arm64-darwin)
       rake (~> 13.3)
     google-protobuf (4.37.0-x86_64-linux-gnu)
@@ -190,6 +192,9 @@ GEM
       ffi (~> 1.12)
       logger
     safe_yaml (1.0.5)
+    sass-embedded (1.109.0)
+      google-protobuf (~> 4.31)
+      rake (~> 13.3)
     sass-embedded (1.109.0-arm64-darwin)
       google-protobuf (~> 4.31)
     sass-embedded (1.109.0-x86_64-linux-gnu)
@@ -244,7 +249,7 @@ CHECKSUMS
   base64 (0.3.0) sha256=27337aeabad6ffae05c265c450490628ef3ebd4b67be58257393227588f5a97b
   benchmark (0.5.0) sha256=465df122341aedcb81a2a24b4d3bd19b6c67c1530713fd533f3ff034e419236c
   bigdecimal (4.1.4) sha256=786b23cdc1f7d300c68400d618781cf8c812a5eceb657e7792774569a8cae593
-  bundler (4.0.24) sha256=16ca64e20816a0cf151a948fb141d788602996d2b4d73577b74388fe84fa98bc
+  bundler (4.1.2) sha256=00d5414102213caaae7b4ab058d4b921a27351ac3b87acdb261817f6dccbb667
   bundler-audit (0.9.3) sha256=81c8766c71e47d0d28a0f98c7eed028539f21a6ea3cd8f685eb6f42333c9b4e9
   colorator (1.1.0) sha256=e2f85daf57af47d740db2a32191d1bdfb0f6503a0dfbc8327d0c9154d5ddfc38
   concurrent-ruby (1.3.8) sha256=b2f1be836e968ccc78ccfce277ea79c72a88633f22306782c16ff23fb415d1e1
@@ -260,6 +265,7 @@ CHECKSUMS
   ffi (1.17.4-arm64-darwin) sha256=19071aaf1419251b0a46852abf960e77330a3b334d13a4ab51d58b31a937001b
   ffi (1.17.4-x86_64-linux-gnu) sha256=9d3db14c2eae074b382fa9c083fe95aec6e0a1451da249eab096c34002bc752d
   forwardable-extended (2.6.0) sha256=1bec948c469bbddfadeb3bd90eb8c85f6e627a412a3e852acfd7eaedbac3ec97
+  google-protobuf (4.37.0) sha256=405b47025fdb1cd733a5d9fe5e44d8221efa8ee0b3fc58830c4239bff63a6834
   google-protobuf (4.37.0-arm64-darwin) sha256=3bc38a326e9cf10aaf9dec6088cda6bfd5e59d9b8a1b5c4c2999965752710a46
   google-protobuf (4.37.0-x86_64-linux-gnu) sha256=53aeb6985838d39d7ef07afe046adac0b8d7f140b66db829c1a93583b2432596
   hashdiff (1.3.0) sha256=0b6724b8f3fef3961acc09489b175698ce0b7fd22c9cc5aa559d280cc6b65649
@@ -320,6 +326,7 @@ CHECKSUMS
   ruby-progressbar (1.13.0) sha256=80fc9c47a9b640d6834e0dc7b3c94c9df37f08cb072b7761e4a71e22cff29b33
   ruby-vips (2.3.0) sha256=e685ec02c13969912debbd98019e50492e12989282da5f37d05f5471442f5374
   safe_yaml (1.0.5) sha256=a6ac2d64b7eb027bdeeca1851fe7e7af0d668e133e8a88066a0c6f7087d9f848
+  sass-embedded (1.109.0) sha256=fb67b177edf46a2ccabf28089a559b6199a24c92fcf4a4f317275f53baad6412
   sass-embedded (1.109.0-arm64-darwin) sha256=200cddff1a57168386325a13c4978b7e73950c8b98a080f35e01a05d44b84a89
   sass-embedded (1.109.0-x86_64-linux-gnu) sha256=df1ce21d3791a616456c31b29c63379b679eed65fe0f7b65c3e4906f0be387f7
   simplecov (1.3.2) sha256=2a22ec1759f1b8db60881a2e038758956fc69ef93ed669be0bde0678de6d0e85
@@ -336,4 +343,4 @@ RUBY VERSION
   ruby 3.4.13
 
 BUNDLED WITH
-  4.0.24
+  4.1.2
