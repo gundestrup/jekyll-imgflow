@@ -44,6 +44,7 @@ last major section.
 - Plugin file layout
 - Known gaps, cost, security
 - Implementation plan (work packages, test strategy, definition of done)
+- Plan review (2026-12-17)
 - Documentation and release checklist
 - Open questions
 
@@ -161,7 +162,7 @@ conventions the owner already maintains.
 | --- | --- | --- |
 | Photo pages | `Jekyll::Document` in an output collection (jekyll-documents pattern) | `Gallery::PhotoDocument` |
 | Folder, date, map pages | `Jekyll::PageWithoutAFile` | `Gallery::Generator` |
-| HTML | layouts + includes shipped in the gem, copied if absent (`LayoutRegistrar` pattern) | `_layouts/*.html`, `_includes/*.html` |
+| HTML | layouts + includes shipped in the gem and registered **in memory** (no files copied into the user's source; verified 2026-12-17) | `_layouts/*.html`, `_includes/*.html`, `Gallery::GemLayout` |
 | Folder intro / cover | Markdown file + front matter; Jekyll's Markdown converter | `Gallery::Sidecar` |
 | Breadcrumb, prev/next, counts, covers, dates | Computed at generate time (knowable before rendering), baked into page/document data | `Gallery::Tree` / generator |
 | Image URLs inside templates | Liquid **filter** | `gallery_image` filter |
@@ -327,14 +328,20 @@ Pattern taken from jekyll-documents (`ensure_collection`,
 `Jekyll::Document.new(stub, site:, collection:)`, baked data):
 
 - Collection label `gallery` (config `gallery.collection`), created with
-  `output: true` when absent. If the site already defines a collection with that
+  `output: true` when absent. **Order matters (verified 2026-12-17):**
+  `Jekyll::Collection#initialize` captures its metadata immediately, so
+  `site.config["collections"][label] = { "output" => true }` must be set
+  **before** `Collection.new`; in the reverse order the documents exist but no
+  page is written, with no warning. (`jekyll-documents`' `ensure_collection` uses
+  the reverse order — worth checking there whether it only works because the user
+  also declares the collection in `_config.yml`.) If the site already defines a collection with that
   label, the build fails with a message naming the setting to change (a site's own
   `gallery` collection is common).
 - Virtual source stub `_gallery/<path>.md`, never read from disk.
 - `doc.content` is the sanitized **searchable text** (see Search); the layout
   ignores it, so it is never rendered into the page.
 - **Stable `date`.** `Jekyll::Document#date` silently falls back to `site.time`
-  (build time). Set it explicitly: date taken when known, otherwise the file's
+  (build time; confirmed in the probe: the page showed today's date). Set it explicitly: date taken when known, otherwise the file's
   mtime (used for the index and ordering only — date *pages* use date taken only).
 - **Never evaluated as Liquid.** File names, sidecar text and metadata are
   untrusted: `render_with_liquid: false` in the data, and Liquid/Markdown markers
@@ -436,11 +443,11 @@ deterministic. The file exists because the photo page and the folder tiles both
 render the thumbnail. **VERIFY** that prediction and render agree (test: for every
 fixture photo, `icon_url` equals the URL returned by the filter).
 
-## Templates and layouts — PROPOSED
+## Templates and layouts — DECIDED (revised after review, 2026-12-17)
 
-Two main templates (folder, photo), reused for date pages, and a few includes —
-shipped in the gem as real Jekyll layouts and includes, following the
-`LayoutRegistrar` pattern of jekyll-documents:
+Two main templates (folder, photo), reused for date and places pages, and a few
+includes — shipped in the gem as real Jekyll layouts and includes and **registered
+in memory**, so nothing is copied into the user's source tree.
 
 - **Ship** `_layouts/imgflow_gallery_folder.html`,
   `_layouts/imgflow_gallery_photo.html` (+ map layout) and small includes
@@ -448,26 +455,38 @@ shipped in the gem as real Jekyll layouts and includes, following the
   `imgflow_gallery_info.html`, an empty `imgflow_gallery_search.html` hook,
   `imgflow_gallery_photo_extra.html`) under `lib/jekyll-imgflow/gallery/` so they
   are packaged by `Dir["lib/**/*"]`.
-- **Register** with a `:site, :after_init` hook that copies each file into the
-  site's `_layouts/` / `_includes/` **only if it does not already exist**. User
-  overrides always win and are never overwritten. This is exactly what
-  jekyll-documents does, because Jekyll auto-discovers `_layouts`/`_includes` only
-  from theme gems, not from plugin gems.
-- **The data above is the documented contract** for overriding a template.
-- **Consequences, accepted:** the copied files appear in the user's source tree
-  (intended — they are the customization surface; commit them or gitignore them),
-  and a copy made from an older gem version goes stale. Mitigation: each shipped
-  file starts with a version marker comment; when the build finds a site copy
-  with an older marker than the gem's, it logs one warning naming the file and
-  never touches it. `rake imgflow:install_gallery_templates` (with
-  `overwrite=true`) mirrors the existing `imgflow:install_presets` task.
-- The shipped layouts declare a base layout (`layout: default`) in their front
-  matter; `gallery.layout` is substituted for it when a file is first copied.
-- **Rejected:** shipping the templates as page *content* — it would be indexed by
-  jekyll-client-search as searchable text for every page; and injecting
-  `Jekyll::Layout` objects into `site.layouts` — `Layout` resolves paths through
-  the site's source/theme directories, not an arbitrary gem path (unverified, and
-  unnecessary given the proven copy approach).
+- **Layouts: `Gallery::GemLayout < Jekyll::Layout`** whose `initialize` takes an
+  absolute gem path (sets `@site`, `@base`, `@name`, `@path`, `@relative_path`,
+  `data`, calls `process` and `read_yaml`, which reads `@path`). A
+  `:site, :post_read` hook (runs after `LayoutReader` has read the user's
+  `_layouts/` and any theme) does
+  `site.layouts[name] ||= GemLayout.new(site, path)`. `||=` makes a user's own
+  layout of the same name win, exactly like a theme layout does in Jekyll's own
+  `LayoutReader`. The hook re-runs on every rebuild, so `jekyll serve` is
+  unaffected. **Verified 2026-12-17 on Jekyll 4.4.1** with a throw-away site: a
+  gem layout rendered a page and a collection document with no file in the site.
+- **Includes: `site.includes_load_paths`** is a plain Array that Jekyll's
+  `{% include %}` searches in order. A `:site, :after_init` hook appends the gem's
+  `_includes` directory (after the user's, so a user file of the same name wins).
+  **Verified** on 4.4.1 (the include came from the gem path).
+- **Base layout.** The gem layouts' front matter names the site's base layout;
+  `gallery.layout` is applied to `layout.data["layout"]` at registration.
+- **Customization surface.** The page/document-data contract above is the
+  documented API. To customize, the user copies a gem layout into their own
+  `_layouts/` — `rake imgflow:install_gallery_templates` copies them (an explicit
+  "eject", like `imgflow:install_presets`); after that, the user's copy wins.
+  There are no version markers, stale-copy warnings or surprise files — only
+  users who eject own a copy.
+- **Compatibility risk, accepted:** `GemLayout` relies on `Layout`/`Convertible`
+  internals (`@path`, `read_yaml`, `process`) that have been stable across Jekyll 4
+  but are not a public API. Mitigation: probe 11 runs on Jekyll 4.0 and the
+  current 4.x; a spec renders a layout on the CI Jekyll; fallback if it ever
+  breaks is the copy-if-absent approach `jekyll-documents` uses.
+- **Rejected:** shipping the templates as page *content* — jekyll-client-search
+  would index it as searchable text for every page; and copy-if-absent into the
+  user's source (`jekyll-documents`' `LayoutRegistrar`) — it works, but leaves
+  files in the user's tree and lets old copies go stale, which the in-memory
+  registration avoids.
 - **Escape everything.** Jekyll's Liquid does not auto-escape. Every file name,
   title, breadcrumb label and metadata value in the templates must use
   `| escape`.
@@ -734,6 +753,7 @@ gallery:
   location:
     enabled: false          # opt-in; needs exiftool and info.enabled
     level: country          # country | region | city — the finest level that is published
+    max_distance_km: 50     # ignore a geolocation match further away than this
 ```
 
 - **Source order (fixed, KISS):**
@@ -741,8 +761,10 @@ gallery:
      (province/state), `City` (Lightroom and similar tools write them). They win
      because they are deliberate.
   2. **exiftool's offline geolocation** — from the GPS position it returns the
-     nearest known place (cities above roughly 500 inhabitants): city, region,
-     subregion, country, country code, time zone. Requested with
+     nearest known place from a bundled GeoNames-style database (it includes some
+     very small places — a population-90 island came back in the test below — but
+     not every village): city, region, subregion, country, country code, time zone,
+     and the place's own position (`Geolocation Position`). Requested with
      `-api geolocation` and the `Geolocation*` tags in the **same single batch
      call** as the rest of the metadata, so there is no extra process.
   3. Neither available → the photo simply has no place.
@@ -757,9 +779,29 @@ gallery:
   removed, order coarse → fine). The photo page shows plain text ("Kyoto, Japan"),
   not a link to a map. Names are English (the database's language); localized
   names are out of scope.
-- **Accuracy:** it is the *nearest known place*, not a border test. A photo taken
-  at a border, on a coast or at sea can resolve to the neighbouring country.
-  Acceptable for tags; documented. Photographer-written tags are used as-is.
+- **Accuracy:** it is the *nearest known place*, not a border test, and there
+  is no distance limit in the database. Local test results (exiftool 13.68,
+  2026-12-17):
+
+  | Test point | Result |
+  | --- | --- |
+  | Kyoto centre | Kyoto, Kyoto, Japan |
+  | Budapest | Budapest, Budapest, Hungary |
+  | Rønne (Bornholm) | Rønne, Capital Region, Denmark |
+  | A village on Bornholm | **Christiansø** (a small island ~14 km away), Capital Region, Denmark |
+  | Point at the Swiss/French border near Basel | Huningue, Grand Est, **France** |
+  | Mid-Atlantic point (36°N 30°W, ~450 km from land) | Ribeira Grande, Azores, **Portugal** |
+
+  So `city` (city, town or village) means "the nearest known populated place",
+  which is right in towns and usually close in the countryside, but can be a
+  neighbouring village or island; border and open-sea points can land in the wrong
+  country.
+- **Distance guard.** exiftool returns the matched place's own position, so the
+  gallery computes the great-circle distance (a few lines of Ruby) between the
+  photo's GPS and that position and **drops the geolocation result when it is
+  further than `location.max_distance_km`** (default 50). The open-sea point above
+  would get no place instead of "Portugal". Photographer-written tags are used
+  as-is and are not subject to the guard.
 - **Privacy — a separate switch, off by default.** A country tag still reveals
   where a photo was taken, including for a photo whose GPS links the owner chose to
   keep off. Therefore:
@@ -875,7 +917,7 @@ imgflow:
     url: /gallery
     title: Gallery
     collection: gallery                       # label of the photo collection (site.gallery)
-    layout: default                           # base layout written into the copied gallery layouts
+    layout: default                           # base layout the gallery layouts extend
     sitemap: false                            # include generated pages in jekyll-sitemap
     originals: assets/images/originals_gallery
     output: assets/images/optimized_gallery
@@ -885,7 +927,7 @@ imgflow:
     info: { enabled: true, fields: [date_taken, camera, lens, exposure, aperture, iso, focal_length] }
     search: { enabled: true }                 # auto-wire jekyll-client-search when it is configured
     gps: { enabled: false, links: [openstreetmap, google], precision: 3 }
-    location: { enabled: false, level: country }   # needs exiftool + info.enabled
+    location: { enabled: false, level: country, max_distance_km: 50 }   # needs exiftool + info.enabled
     places: { enabled: false, path: places }       # needs location.enabled
     dates: { enabled: false, path: dates }
     map: { enabled: false, path: map }        # needs jekyll-leaflet
@@ -906,7 +948,8 @@ Config rules (current conventions):
   search-over-EXIF without exiftool → one warning, feature skipped; `map` without
   `gps.enabled`, `location` without `info.enabled` and `places` without
   `location.enabled` → build error naming the missing setting; `level` outside
-  `country|region|city` → build error listing the allowed values.
+  `country|region|city` or a non-positive `max_distance_km` → build error naming
+  the setting.
 - The user adds their own navigation link to `/gallery/` (or the configured URL);
   no menu is generated.
 
@@ -929,7 +972,7 @@ lib/jekyll-imgflow/
     ├── sizing.rb            # fit-within, no upscale, orientation-aware dimensions
     ├── generator.rb         # Jekyll::Generator: photo documents + folder/date/map pages
     ├── photo_document.rb    # bakes Jekyll::Document data (layout, permalink, search fields)
-    ├── layout_registrar.rb  # copy-if-absent _layouts/_includes (jekyll-documents pattern)
+    ├── layouts.rb           # GemLayout + in-memory registration of gem _layouts/_includes
     ├── search_integration.rb# auto-inject passthrough fields into client_search config
     ├── filter.rb            # gallery_image Liquid filter
     ├── metadata.rb          # optional exiftool reader (lazy), whitelist, batch
@@ -1097,8 +1140,10 @@ Each WP lists its tasks, its tests, and "done when". Sizes are relative (S/M/L).
   9. Detecting a registered Liquid tag (`leaflet_map`) at generate time;
      jekyll-leaflet behavior on Jekyll 4 / Ruby 3.4.
   10. `SafeYAML`-based front-matter parsing of a sidecar.
-  11. Layout copy-if-absent in `:after_init` on a fresh site and on a site with a
-      user override (and the stale-marker warning).
+  11. In-memory gem layouts/includes (`GemLayout` + `site.layouts ||=` +
+      `includes_load_paths`): **confirmed on Jekyll 4.4.1 (2026-12-17)**; still to
+      do on Jekyll 4.0, with a user override of the same name, with a theme, and
+      under `jekyll serve` rebuilds.
   12. jekyll-client-search integration: with `collections: [gallery]`, photo
       documents appear in the index with the expected fields; `icon_url`
       passthrough is auto-injected; generator ordering (`:normal` before `:low`)
@@ -1174,7 +1219,7 @@ Each WP lists its tasks, its tests, and "done when". Sizes are relative (S/M/L).
 
 - [ ] `Gallery::Tree`, `Gallery::Slug`, `Gallery::Sizing`, `Gallery::Sidecar`,
   `Gallery::Generator` + `Gallery::PhotoDocument` (collection documents, virtual
-  folder pages), `Gallery::LayoutRegistrar`, the `gallery_image` filter, shipped
+  folder pages), `Gallery::GemLayout` registration, the `gallery_image` filter, shipped
   layouts/includes, modal navigation in `ModalAssets`, config + interface.
 - Tests:
   - `tree_spec`: natural sort, recursive counts, cover rules (sidecar → first
@@ -1197,8 +1242,10 @@ Each WP lists its tasks, its tests, and "done when". Sizes are relative (S/M/L).
     within a folder, breadcrumbs, `site.gallery` and `site.data` exposure,
     configurable URL with and without `baseurl`, generated items absent from
     `site.pages` (photos) and flagged `gallery: true`.
-  - `layout_registrar_spec`: copies when absent, never overwrites, version-marker
-    warning, `overwrite` task, works on a fresh site.
+  - `gem_layout_spec`: gem layout and include are used on a fresh site; a user
+    layout/include of the same name wins; no file is written into the source; the
+    install (eject) task copies and never overwrites without `overwrite=true`;
+    renders on the oldest and newest supported Jekyll.
   - `filter_spec`: registers files through `StaticFileRegistrar`, returns the
     registered URL, records failures (production fail-fast), structured input
     only (injection test: names/titles with `width:9999`, quotes, `{{ }}`, HTML).
@@ -1323,7 +1370,9 @@ Each WP lists its tasks, its tests, and "done when". Sizes are relative (S/M/L).
 - Tests (stub reader, no real exiftool needed):
   - `location_spec`: photographer tags win over geolocation; geolocation used when
     no tags; neither → no place; each `level` yields the right tag list and
-    de-duplicates (Kyoto/Kyoto); hostile or over-long names sanitised; non-string
+    de-duplicates (Kyoto/Kyoto); the distance guard drops a far match and keeps a
+    near one (great-circle maths against known city pairs); hostile or over-long
+    names sanitised; non-string
     values dropped; missing geolocation feature → one warning, source skipped.
   - Cache: `place` stored and reused without re-calling exiftool; switching
     `location.enabled` on re-reads only entries lacking `place`; changing `level`
@@ -1415,9 +1464,63 @@ Each WP lists its tasks, its tests, and "done when". Sizes are relative (S/M/L).
 | Optional dependencies break on version drift (exiftool, jekyll-leaflet) | Lazy load, availability checks, one warning, version notes in docs, `:external` specs |
 | Generated items pollute site menus / sitemaps / search | photos live in a collection (not `site.pages`); `gallery: true`, `sitemap: false`; `include_pages` is the site's choice |
 | Coupling to jekyll-client-search's index contract | pinned contract fixtures; no runtime dependency; passthrough injection mirrors the proven jekyll-documents code |
-| Copied layouts go stale or surprise users with files in their source | copy-if-absent only, version markers + one warning, install task, documented as the customization surface |
+| `GemLayout` depends on Jekyll `Layout` internals | probe on 4.0 and 4.x, a render spec on CI, fallback to copy-if-absent; users who eject own their copy |
 | Photo `content`/`excerpt` evaluated as Liquid (hostile file names/EXIF) | `render_with_liquid: false`, marker stripping, hostile-name specs |
 | Interface/VS Code parity breaks | Regenerate `interface.yml` in the same PR; sync note in release checklist |
+
+## Plan review (2026-12-17)
+
+**Verdict: sound, with the corrections below applied.** The structure follows
+Jekyll's own extension points (a generator creating collection documents and
+virtual pages; layouts, includes and Liquid for rendering; the Markdown converter
+for sidecars; Liquid filters; hooks), reuses the proven engine and the sibling
+plugins' patterns, keeps every heavy feature optional and behind an off-by-default
+switch, and spikes the risky unknowns before building.
+
+### Verified against real Jekyll 4.4.1 (throw-away site)
+
+| Question | Result |
+| --- | --- |
+| Can a generator create output documents with no file on disk? | Yes (`Jekyll::Document` with a virtual path in a collection with `output: true`), and `site.gallery` works in Liquid |
+| Is the collection config order important? | **Yes** — set `site.config["collections"][label]` before `Collection.new`, otherwise nothing is written |
+| Does `Document#date` default to build time? | Yes — set it explicitly |
+| Are hostile titles/content evaluated as Liquid? | No — `render_with_liquid: false`, and the layout applies the `escape` filter to titles |
+| Can gem layouts and includes work without copying files? | **Yes** — a `GemLayout` registered into `site.layouts` in `:post_read` and the gem include directory appended to `site.includes_load_paths` in `:after_init`; a user layout/include of the same name takes precedence |
+| `PageWithoutAFile` folder pages with a gem layout | Yes |
+| exiftool offline geolocation | Works on 13.68 (see Location); needs a distance guard |
+
+### Changes made because of the review
+
+1. Layouts: in-memory registration instead of copying files into the user's
+   source (less surprising, no stale copies).
+2. Collection creation order and explicit `date` recorded as hard requirements.
+3. Location: corrected the population claim, added the distance guard and the
+   village/open-sea/border caveats, and documented what `city` really means.
+4. WP3 should be built as a **walking skeleton first** (one folder, one photo,
+   hard-coded sizes, real build) before the breadth work: tree + sidecar + slugs,
+   then layouts + modal. Every later WP builds on that skeleton, and probes 1–3
+   gate it.
+
+### Remaining concerns (tracked, not blockers)
+
+- **WP2 (second image root) is the riskiest change**: it touches six
+  `Config.new` call sites and the manifest. Make WP2's characterization tests and
+  the single-root regression run first; if the scoped-config seam turns out larger
+  than estimated, stop and reconsider before WP3.
+- **Large folders**: a folder with thousands of photos renders thousands of
+  tiles on one page. `loading="lazy"` and `decoding="async"` on tiles are in scope
+  for WP3; pagination is deferred (listed in the deferred items).
+- **First-build cost**: three AVIF variants per photo, all generated on the first
+  build because every photo page references them. The cache makes later builds
+  cheap; document the one-off cost and show how to limit it (`formats`, `sizes`).
+- **Accessibility**: every `<img>` needs meaningful `alt` text (file name or
+  caption when no EXIF title), keyboard operation and focus handling in the
+  modal, visible focus styles, and prev/next links reachable without JavaScript.
+  Add to the WP3 definition of done and the `templates_spec`.
+- **Jekyll-internal reliance** (`GemLayout`, collection metadata timing): covered
+  by probes and a CI render spec; each has a documented fallback.
+- **Upstream check**: confirm whether `jekyll-documents`' `ensure_collection`
+  ordering is a latent bug (see Data contract).
 
 ## Documentation and release checklist
 
@@ -1445,8 +1548,6 @@ renaming the preset would be a breaking change.
   `relative_url`/`escape`, uses the filter instance's `@context`) vs a tag, which
   is what jekyll-documents prefers (`{% document_icon doc %}`) because filters
   receive no context argument.
-- **Layouts:** copy-if-absent into the user's source (proposed, proven in
-  jekyll-documents) vs virtual injection that leaves the source untouched.
 - **Folder names:** `originals_gallery` / `optimized_gallery` under
   `assets/images/` (proposed) vs an underscore root such as `_gallery`.
 - **Sidecar name:** `_index.md` (proposed) vs `_album.md`.
@@ -1454,7 +1555,8 @@ renaming the preset would be a breaking change.
   short-side resize + CSS `object-fit: cover`.
 - **Modal navigation:** page navigation with `#big` (proposed) vs in-overlay
   image swapping.
-- **Location level default:** `country` (proposed, coarsest) vs `region`.
+- **Location level default:** `country` (proposed, coarsest) vs `region`; and
+  `max_distance_km` default 50 (proposed) vs stricter/looser.
 - **Place source order:** photographer-written tags first, then exiftool
   geolocation (proposed) vs geolocation only (simpler, but ignores deliberate
   tags).
