@@ -79,6 +79,7 @@ imgflow:
 
 - **Multiple Providers**: [Sharp](https://github.com/lovell/sharp), [ImageMagick](https://github.com/ImageMagick/ImageMagick), [LibVips](https://github.com/libvips/libvips), [Imgproxy](https://github.com/imgproxy/imgproxy), [Weserv](https://github.com/weserv/images), [Flyimg](https://github.com/flyimg/flyimg)
 - **Modern Formats**: WebP, AVIF, JPG, PNG with automatic fallbacks
+- **Folder Gallery** (opt-in): a browsable photo gallery built from a folder tree, with downloads, camera information and a film roll. See [Folder gallery](docs/usage/gallery.md)
 - **Picture Tag Support**: Full [Jekyll Picture Tag](https://github.com/robwierzbowski/jekyll_picture_tag) compatibility
 - **Usage-Driven Generation**: Only the images your pages actually reference are generated and shipped — no bulk matrix, no unused files in `_site`
 - **Docker Services**: Ready-to-use image processing containers
@@ -98,6 +99,7 @@ imgflow:
 - **[Provider Setup](docs/providers.md)** - Configure image providers
 - **[Docker Services](docs/docker.md)** - Using Docker containers
 - **[Presets System](docs/usage/presets.md)** - Predefined configurations
+- **[Folder Gallery](docs/usage/gallery.md)** - Browsable photo gallery from a folder tree (opt-in)
 
 ### Development
 

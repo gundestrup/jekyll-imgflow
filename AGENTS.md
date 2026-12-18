@@ -26,6 +26,7 @@ The full file tree with descriptions is in [docs/ARCHITECTURE.md](docs/ARCHITECT
 - `lib/jekyll-imgflow.rb` — Entry point, requires all components
 - `lib/jekyll-imgflow/imgflow_tag.rb` — `{% imgflow %}` Liquid tag (main render-time entry)
 - `lib/jekyll-imgflow/hooks.rb` — Jekyll site lifecycle hooks
+- `lib/jekyll-imgflow/gallery/` — opt-in folder gallery (generator, tree, engine seam, gem layouts); see [docs/usage/gallery.md](docs/usage/gallery.md)
 - `lib/jekyll-imgflow/build_time_processor.rb` — Build-time image processing
 - `lib/jekyll-imgflow/manifest_manager.rb` — Image version tracking (single source of truth)
 - `lib/jekyll-imgflow/providers/` — Provider implementations (see [docs/providers.md](docs/providers.md))
@@ -52,6 +53,7 @@ The full file tree with descriptions is in [docs/ARCHITECTURE.md](docs/ARCHITECT
 - [docs/usage/tags.md](docs/usage/tags.md) — Available Jekyll tags
 - [docs/usage/presets.md](docs/usage/presets.md) — Preset system
 - [docs/usage/preset-examples.md](docs/usage/preset-examples.md) — Preset examples
+- [docs/usage/gallery.md](docs/usage/gallery.md) — Folder gallery
 - [docs/picture_tag_migration.md](docs/picture_tag_migration.md) — Migrate from Jekyll Picture Tag
 
 ### Development

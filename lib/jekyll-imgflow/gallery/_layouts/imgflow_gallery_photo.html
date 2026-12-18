@@ -1,0 +1,60 @@
+---
+layout: default
+---
+{% include imgflow_gallery_style.html %}
+{% assign big_url = page.photo | gallery_image: 'big' | relative_url %}
+{% assign view_url = page.photo | gallery_image: 'view' | relative_url %}
+<div class="imgflow-gallery imgflow-gallery-photo">
+  {% include imgflow_gallery_breadcrumb.html %}
+  {% include imgflow_gallery_search.html %}
+  <h1>{{ page.title | escape }}</h1>
+  <nav class="imgflow-gallery-pager" aria-label="Previous and next photo">
+    {% if page.previous_photo %}<a rel="prev" href="{{ page.previous_photo.url | relative_url }}">&larr; {{ page.previous_photo.title | escape }}</a>{% else %}<span></span>{% endif %}
+    {% if page.next_photo %}<a rel="next" href="{{ page.next_photo.url | relative_url }}">{{ page.next_photo.title | escape }} &rarr;</a>{% endif %}
+  </nav>
+  <div class="imgflow-photo-main">
+    <figure>
+      <a href="{{ big_url }}" data-imgflow-modal data-imgflow-autoopen data-imgflow-alt="{{ page.title | escape }}"{% if page.previous_photo %} data-imgflow-prev="{{ page.previous_photo.url | relative_url }}"{% endif %}{% if page.next_photo %} data-imgflow-next="{{ page.next_photo.url | relative_url }}"{% endif %}>
+        <img src="{{ view_url }}" width="{{ page.photo.variants.view.width }}" height="{{ page.photo.variants.view.height }}" alt="{{ page.title | escape }}" decoding="async">
+      </a>
+      <figcaption>{{ page.photo.name | escape }}</figcaption>
+    </figure>
+    <aside class="imgflow-photo-side">
+      {% include imgflow_gallery_download.html %}
+      {% include imgflow_gallery_exif.html %}
+      {% include imgflow_gallery_photo_extra.html %}
+    </aside>
+  </div>
+  {% include imgflow_gallery_roll.html %}
+</div>
+<script>
+document.addEventListener('keydown',function(e){
+  if(document.querySelector('.imgflow-modal-overlay')||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+  var rel=e.key==='ArrowLeft'?'prev':(e.key==='ArrowRight'?'next':null);
+  var link=rel&&document.querySelector('a[rel~="'+rel+'"]');
+  if(link)window.location.href=link.href;
+});
+(function(){
+  var strip=document.querySelector('.imgflow-roll ol');
+  if(!strip)return;
+  var key='imgflow-roll:'+strip.getAttribute('data-roll');
+  var current=strip.querySelector('[aria-current]');
+  var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function centerOf(el){return el.parentNode.offsetLeft+el.offsetWidth/2-strip.clientWidth/2;}
+  var target=current?centerOf(current):0;
+  var saved=null;
+  try{saved=JSON.parse(sessionStorage.getItem(key));}catch(e){}
+  var previous=null;
+  if(saved&&saved.href){
+    var links=strip.getElementsByTagName('a');
+    for(var i=0;i<links.length;i++){if(links[i].getAttribute('href')===saved.href){previous=links[i];break;}}
+  }
+  /* Start with the frame you just left where it was, then glide to the new frame. */
+  strip.scrollLeft=previous&&!reduce?centerOf(previous)-saved.offset:target;
+  if(previous&&!reduce&&previous!==current)strip.scrollTo({left:target,behavior:'smooth'});
+  window.addEventListener('pagehide',function(){
+    if(!current)return;
+    try{sessionStorage.setItem(key,JSON.stringify({href:current.getAttribute('href'),offset:centerOf(current)-strip.scrollLeft}));}catch(e){}
+  });
+})();
+</script>

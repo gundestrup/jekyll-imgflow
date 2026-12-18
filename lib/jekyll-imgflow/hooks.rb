@@ -106,11 +106,30 @@ module JekyllImgFlow
     # delete the manifest.
     def validate_image_directories(site, config)
       normalized = {}
-      %w[originals output cache_dir].each do |key|
-        normalized[key] = validate_subdirectory_shape(key, config.public_send(key).to_s)
+      image_directory_settings(config).each do |key, value|
+        normalized[key] = validate_subdirectory_shape(key, value.to_s)
         validate_containment(site, key, normalized[key]) if site.is_a?(Jekyll::Site)
       end
       validate_disjoint_directories(normalized)
+    end
+
+    # The directories that must stay disjoint: the main originals/output/cache,
+    # plus the gallery's own originals/output when the gallery is enabled.
+    def image_directory_settings(config)
+      settings = { "originals" => config.originals, "output" => config.output,
+                   "cache_dir" => config.cache_dir }
+      return settings unless Gallery::Settings.enabled?(config)
+
+      gallery = Gallery::Settings.new(config)
+      settings.merge("gallery.originals" => gallery.originals, "gallery.output" => gallery.output)
+    end
+
+    # Directories whose generated content is registered explicitly at render
+    # time and therefore excluded from normal Jekyll collection.
+    def generated_directories(config)
+      directories = [config.output, config.cache_dir]
+      directories << Gallery::Settings.new(config).output if Gallery::Settings.enabled?(config)
+      directories
     end
 
     # Lexical shape: a dedicated subdirectory without parent escapes. Leading
@@ -159,7 +178,7 @@ module JekyllImgFlow
     end
 
     def validate_disjoint_directories(normalized)
-      [%w[originals output], %w[originals cache_dir], %w[output cache_dir]].each do |first, second|
+      normalized.keys.combination(2).each do |first, second|
         a = normalized[first]
         b = normalized[second]
         nested = a == b || a.start_with?("#{b}/") || b.start_with?("#{a}/")
@@ -184,7 +203,7 @@ module JekyllImgFlow
     # causing rebuild loops.
     def exclude_generated_directories(site, config)
       exclude = site.config["exclude"] ||= []
-      [config.output, config.cache_dir].each do |dir|
+      generated_directories(config).each do |dir|
         pattern = exclusion_pattern(dir)
         next if pattern.empty? || exclude.include?(pattern) || exclude.include?(dir)
 
@@ -205,7 +224,7 @@ module JekyllImgFlow
     # whole output directory. Respect the user's intent but make it visible.
     def warn_on_include_collision(site, config)
       includes = Array(site.config["include"])
-      [config.output, config.cache_dir].each do |dir|
+      generated_directories(config).each do |dir|
         normalized = dir.to_s.gsub(%r{\A/+}, "").chomp("/")
         collision = includes.find do |inc|
           inc_normalized = inc.to_s.gsub(%r{\A/+}, "").chomp("/")
@@ -225,15 +244,25 @@ module JekyllImgFlow
     # individually during rendering.
     def filter_originals_from_static_files(site)
       config = Config.new(site)
-      return if config.publish_originals
+      prefixes = unpublished_originals_prefixes(config)
+      return if prefixes.empty?
 
-      prefix = "#{config.originals.to_s.gsub(%r{\A/+}, '').chomp('/')}/"
       before = site.static_files.length
       site.static_files.reject! do |sf|
-        sf.relative_path.delete_prefix("/").start_with?(prefix)
+        relative = sf.relative_path.delete_prefix("/")
+        prefixes.any? { |prefix| relative.start_with?(prefix) }
       end
       removed = before - site.static_files.length
       Jekyll.logger.info "🔌 ImgFlow: filtered #{removed} unpublished original(s) from output" if removed.positive?
+    end
+
+    # Gallery originals are never published (the gallery always generates its
+    # own variants); the main originals follow `publish_originals`.
+    def unpublished_originals_prefixes(config)
+      directories = []
+      directories << config.originals unless config.publish_originals
+      directories << Gallery::Settings.new(config).originals if Gallery::Settings.enabled?(config)
+      directories.map { |dir| "#{dir.to_s.gsub(%r{\A/+}, '').chomp('/')}/" }
     end
 
     # In incremental mode, unchanged pages are not re-rendered — but

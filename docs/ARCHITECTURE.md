@@ -13,6 +13,7 @@ lib/jekyll-imgflow/
 ├── build_time_processor.rb      # Build-time image processing
 ├── config.rb                    # Configuration management
 ├── filename_generator.rb        # Generate operation-hash output filenames
+├── gallery.rb                   # Folder gallery: requires + layout hooks (opt-in)
 ├── generated_file_cleaner.rb    # Path-safe generated output cleanup
 ├── hooks.rb                     # Jekyll build hooks
 ├── html_generator.rb            # Unified markup generation (picture/img/modal)
@@ -33,6 +34,22 @@ lib/jekyll-imgflow/
 ├── tag_scanner.rb               # [OPTIONAL] Scan content for validation/reporting
 ├── tasks.rb                     # Rake tasks for preset listing/installing
 ├── version.rb                   # Gem version information
+│
+├── gallery/                     # Folder gallery (see usage/gallery.md)
+│   ├── engine.rb                # Gallery variants through the shared components
+│   ├── exif.rb                  # Camera information via the exiftool command
+│   ├── filter.rb                # gallery_image Liquid filter
+│   ├── generator.rb             # Jekyll generator: folder pages, photo documents
+│   ├── layouts.rb               # Register gem layouts/includes in memory
+│   ├── page_data.rb             # Front matter for the generated pages
+│   ├── search_integration.rb    # Add icon_url for jekyll-client-search
+│   ├── settings.rb              # Validate the imgflow.gallery block
+│   ├── sidecar.rb               # Folder _index.md (title, cover, introduction)
+│   ├── sizing.rb                # Predict variant dimensions
+│   ├── slug.rb                  # URL-safe folder and photo names
+│   ├── tree.rb                  # Scan the folder tree
+│   ├── _includes/               # Style, breadcrumb, tile, download, exif, roll, hooks
+│   └── _layouts/                # Folder and photo layouts
 │
 ├── helpers/                     # Utility helpers
 │   └── http_downloader.rb       # Download HTTP/file:// URLs
@@ -78,6 +95,26 @@ _site/assets/images/             # Built site (ephemeral, rebuilt each time)
                                  # actually referenced (copied by Jekyll);
                                  # originals are not published by default
 ```
+
+## 🖼️ Folder Gallery
+
+Opt-in (`imgflow.gallery.enabled`); user guide in [usage/gallery.md](usage/gallery.md).
+It is a second consumer of the same engine, not a second engine:
+
+- `Gallery::Generator` scans the originals tree, adds one page per folder and one
+  collection document per photo. Image dimensions are predicted from the originals, so
+  nothing is resized while pages are being generated.
+- The layouts call the `gallery_image` filter. `Gallery::Engine` then generates or
+  reuses the variant and registers it through `StaticFileRegistrar`, so publication
+  stays usage-driven.
+- `Config#scoped` gives the gallery its own originals, output, sizes, format and
+  quality. Provider, cache directory and manifest are shared; the manifest key of a
+  gallery original is its site-relative path.
+- `Gallery::OperationProcessor` changes only the output sub-folder and builds the square
+  thumbnail from the existing crop and resize operations.
+- Hooks: includes are registered at `after_init` and layouts at `post_read` (a site file
+  of the same name wins). The directory validation, exclusion and original filtering in
+  `hooks.rb` cover the gallery directories too.
 
 ## 🔄 Operations Flow
 

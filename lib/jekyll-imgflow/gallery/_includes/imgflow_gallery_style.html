@@ -1,0 +1,73 @@
+<style>
+/* Look modelled on Piwigo's default theme (Modus, "newspaper" skin): white page,
+   dark bar, plain black links, orange accent. Override the variables to re-colour. */
+.imgflow-gallery{--imgflow-bg:#fff;--imgflow-text:#222;--imgflow-muted:#666;--imgflow-soft:#f9f9f9;--imgflow-line:#ddd;--imgflow-bar:#2d2d2d;--imgflow-bar-text:#ddd;--imgflow-accent:#f70;max-width:72rem;margin:0 auto;padding:0 1rem 1.5rem;background:var(--imgflow-bg);color:var(--imgflow-text);font-family:"Open Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:.95rem;line-height:1.5}
+.imgflow-gallery a{color:var(--imgflow-text);text-decoration:none}
+.imgflow-gallery a:hover{text-decoration:underline}
+.imgflow-gallery a:focus-visible{outline:2px solid var(--imgflow-accent);outline-offset:3px}
+.imgflow-gallery h1{margin:1rem 0;font-size:1.4rem;font-weight:600}
+
+/* Dark top bar with the breadcrumb */
+.imgflow-gallery-breadcrumb{margin:0 -1rem;padding:.55rem 1rem;background:var(--imgflow-bar);color:var(--imgflow-bar-text);border-bottom:3px solid var(--imgflow-accent)}
+.imgflow-gallery-breadcrumb ol{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;margin:0;padding:0}
+.imgflow-gallery-breadcrumb li+li::before{content:"/";margin-right:.5rem;color:#888}
+.imgflow-gallery .imgflow-gallery-breadcrumb a{color:#fff}
+.imgflow-gallery .imgflow-gallery-breadcrumb a:hover{color:var(--imgflow-accent);text-decoration:none}
+
+.imgflow-gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(8rem,1fr));gap:1.25rem .75rem;list-style:none;margin:1rem 0;padding:0}
+.imgflow-gallery-grid a{display:flex;flex-direction:column;align-items:center;gap:.35rem;text-align:center;word-break:break-word}
+.imgflow-gallery .imgflow-gallery-grid a:hover{text-decoration:none}
+.imgflow-gallery .imgflow-gallery-grid a:hover .imgflow-gallery-name{color:var(--imgflow-accent)}
+.imgflow-gallery-name{font-weight:600}
+.imgflow-gallery-count{margin-top:-.3rem;font-size:.8em;color:var(--imgflow-muted)}
+
+/* Photo frame: black, soft rounded edges, orange ring on hover */
+.imgflow-frame{display:block;box-sizing:border-box;width:100%;padding:.3rem;background:#111;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:box-shadow .15s ease}
+.imgflow-frame img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;border-radius:6px;background:#333}
+.imgflow-gallery-photos a:hover .imgflow-frame,.imgflow-gallery-photos a:focus-visible .imgflow-frame{box-shadow:0 0 0 3px var(--imgflow-accent),0 6px 14px rgba(0,0,0,.3)}
+
+/* Folder: a closed book, the cover photo on the front, page edges on the right */
+.imgflow-book{position:relative;display:block;box-sizing:border-box;width:calc(100% - 7px);aspect-ratio:3/4;border-radius:3px 9px 9px 3px;background:var(--imgflow-bar);box-shadow:2px 0 0 #f6f2e8,3px 0 0 #b9b3a3,4px 0 0 #f6f2e8,5px 0 0 #b9b3a3,6px 0 0 #f6f2e8,7px 4px 8px rgba(0,0,0,.35);overflow:hidden;transition:transform .15s ease}
+.imgflow-book img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.imgflow-book::before{content:"";position:absolute;z-index:1;top:0;bottom:0;left:0;width:14%;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.55),rgba(0,0,0,.2) 40%,rgba(255,255,255,.22) 62%,rgba(0,0,0,.3) 74%,rgba(0,0,0,0))}
+.imgflow-book::after{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(135deg,rgba(255,255,255,.2),rgba(255,255,255,0) 45%,rgba(0,0,0,.18));box-shadow:inset 0 0 0 1px rgba(0,0,0,.35)}
+.imgflow-gallery-folders a:hover .imgflow-book,.imgflow-gallery-folders a:focus-visible .imgflow-book{transform:translateY(-3px) rotate(-1deg)}
+
+/* Photo page */
+.imgflow-gallery-pager{display:flex;justify-content:space-between;gap:1rem}
+.imgflow-gallery .imgflow-gallery-pager a{padding:.2rem .75rem;border:1px solid var(--imgflow-line);border-radius:3px;background:var(--imgflow-soft)}
+.imgflow-gallery .imgflow-gallery-pager a:hover{border-color:var(--imgflow-accent);color:var(--imgflow-accent);text-decoration:none}
+.imgflow-photo-main{display:grid;grid-template-columns:minmax(0,1fr) 16rem;gap:1.5rem;align-items:start}
+@media (max-width:48rem){.imgflow-photo-main{grid-template-columns:minmax(0,1fr)}}
+.imgflow-gallery-photo figure{margin:1rem 0;text-align:center}
+.imgflow-gallery-photo figure a{display:inline-block;box-sizing:border-box;max-width:100%;padding:.5rem;background:#111;border-radius:14px;box-shadow:0 8px 20px rgba(0,0,0,.25)}
+.imgflow-gallery-photo figure img{display:block;max-width:100%;height:auto;border-radius:8px}
+.imgflow-gallery-photo figcaption{margin-top:.5rem;font-size:.85rem;color:var(--imgflow-muted)}
+.imgflow-photo-side{margin-top:1rem;padding:.9rem;background:var(--imgflow-soft);border:1px solid var(--imgflow-line);border-radius:4px}
+.imgflow-downloads{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem}
+.imgflow-downloads svg{flex:none;color:var(--imgflow-accent)}
+.imgflow-downloads ul{display:flex;flex-wrap:wrap;gap:.35rem;list-style:none;margin:0;padding:0}
+.imgflow-downloads a{display:inline-block;padding:.1rem .55rem;border:1px solid #bbb;border-radius:3px;background:#fff;font-size:.85rem}
+.imgflow-gallery .imgflow-downloads a:hover{background:var(--imgflow-accent);border-color:var(--imgflow-accent);color:#fff;text-decoration:none}
+.imgflow-exif{display:grid;grid-template-columns:auto 1fr;column-gap:.9rem;margin:.9rem 0 0;font-size:.85rem}
+.imgflow-exif dt,.imgflow-exif dd{margin:0;padding:.3rem 0;border-top:1px solid var(--imgflow-line)}
+.imgflow-exif dt{color:var(--imgflow-muted)}
+.imgflow-exif dd{word-break:break-word}
+
+/* Film roll: the current photo in the middle, `roll` frames on each side of it */
+.imgflow-roll{container-type:inline-size;margin:1.5rem 0 0;background:#111;border-radius:6px;overflow:hidden}
+.imgflow-roll ol{--gap:6px;--side:var(--imgflow-roll-side,5);--frame:max(3.5rem,calc((100cqw - 2 * var(--side) * var(--gap)) / (2 * var(--side) + 1)));position:relative;display:flex;align-items:center;gap:var(--gap);margin:0;padding:22px 0;list-style:none;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:#666 #111;background:linear-gradient(90deg,#d9d4c5 0 9px,transparent 9px) 0 6px/20px 8px repeat-x local,linear-gradient(90deg,#d9d4c5 0 9px,transparent 9px) 0 calc(100% - 6px)/20px 8px repeat-x local}
+/* Blank leader at both ends, so that any frame can sit in the middle */
+.imgflow-roll ol::before,.imgflow-roll ol::after{content:"";flex:0 0 calc(50cqw - var(--frame) / 2 - var(--gap));height:1px}
+.imgflow-roll li{flex:0 0 var(--frame);scroll-snap-align:center}
+.imgflow-gallery .imgflow-roll a{display:block;box-sizing:border-box;padding:4px;background:#000;border-radius:4px}
+.imgflow-gallery .imgflow-roll a:focus-visible{outline-offset:-2px}
+.imgflow-roll img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;border-radius:2px;opacity:.5;transition:opacity .15s ease}
+.imgflow-roll a:hover img,.imgflow-roll a:focus-visible img{opacity:.9}
+/* The active frame: orange */
+.imgflow-gallery .imgflow-roll a[aria-current]{background:var(--imgflow-accent);box-shadow:0 0 10px var(--imgflow-accent)}
+.imgflow-roll a[aria-current] img{opacity:1}
+
+.imgflow-gallery-intro{color:var(--imgflow-muted)}
+@media (prefers-reduced-motion:reduce){.imgflow-frame,.imgflow-book,.imgflow-roll img{transition:none}.imgflow-gallery-folders a:hover .imgflow-book{transform:none}}
+</style>

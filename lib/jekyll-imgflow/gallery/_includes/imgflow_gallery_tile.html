@@ -1,0 +1,6 @@
+<li>
+  <a href="{{ include.photo.url | relative_url }}">
+    <span class="imgflow-frame"><img src="{{ include.photo | gallery_image: 'thumb' | relative_url }}" width="{{ include.photo.variants.thumb.width }}" height="{{ include.photo.variants.thumb.height }}" alt="{{ include.photo.title | escape }}" loading="lazy" decoding="async"></span>
+    <span class="imgflow-gallery-name">{{ include.photo.name | escape }}</span>
+  </a>
+</li>

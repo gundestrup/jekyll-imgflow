@@ -55,13 +55,17 @@ module JekyllImgFlow
     # ImgFlow-specific behavior keys are not inherited from the shared
     # jekyll_picture_tag compatibility layer — picture_tag has no such keys,
     # so values there would activate ImgFlow behavior unintentionally.
-    IMGFLOW_ONLY_KEYS = %w[pregenerate publish_originals].freeze
+    IMGFLOW_ONLY_KEYS = %w[pregenerate publish_originals gallery].freeze
+
+    # Settings a derived (scoped) config may override. Everything else —
+    # providers, backend priority, cache directory — is shared with the parent.
+    SCOPABLE_KEYS = %w[originals output sizes formats quality].freeze
 
     attr_reader :site, :originals, :output, :input_formats, :sizes, :formats,
                 :quality, :backend_priority, :imgproxy_url,
                 :weserv_url, :flyimg_url,
                 :optimize_qualities, :fallback_format, :image_modal,
-                :pregenerate, :publish_originals
+                :pregenerate, :publish_originals, :gallery
 
     def initialize(site)
       @site = site
@@ -85,6 +89,7 @@ module JekyllImgFlow
       @imgproxy_url = cfg["imgproxy_url"]
       @weserv_url = cfg["weserv_url"]
       @flyimg_url = cfg["flyimg_url"]
+      @gallery = cfg["gallery"]
     end
 
     def default_optimize_qualities
@@ -95,6 +100,20 @@ module JekyllImgFlow
         "maximum" => 95,
         "default" => 75
       }
+    end
+
+    # A copy of this config with a few settings replaced. Used by the gallery,
+    # which has its own originals/output directories and sizes but shares the
+    # providers, quality defaults and cache directory with the main config.
+    # @param overrides [Hash{String,Symbol=>Object}] keys from SCOPABLE_KEYS
+    # @return [Config]
+    def scoped(overrides)
+      unknown = overrides.keys.map(&:to_s) - SCOPABLE_KEYS
+      raise ArgumentError, "Cannot scope config keys: #{unknown.join(', ')}" unless unknown.empty?
+
+      dup.tap do |copy|
+        overrides.each { |key, value| copy.instance_variable_set("@#{key}", value) }
+      end
     end
 
     def cache_dir

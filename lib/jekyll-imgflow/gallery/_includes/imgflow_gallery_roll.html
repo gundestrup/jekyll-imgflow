@@ -1,0 +1,10 @@
+{% if page.roll.size > 1 %}
+{% assign folder_link = page.breadcrumbs | last %}
+<nav class="imgflow-roll" aria-label="Photos in this folder">
+  <ol data-roll="{{ folder_link.url | escape }}" style="--imgflow-roll-side:{{ page.roll_side }}">
+    {% for item in page.roll %}
+    <li><a href="{{ item.url | relative_url }}" title="{{ item.title | escape }}"{% if item.url == page.photo.url %} aria-current="true"{% endif %}><img src="{{ item | gallery_image: 'thumb' | relative_url }}" width="{{ item.variants.thumb.width }}" height="{{ item.variants.thumb.height }}" alt="{{ item.title | escape }}" loading="lazy" decoding="async"></a></li>
+    {% endfor %}
+  </ol>
+</nav>
+{% endif %}

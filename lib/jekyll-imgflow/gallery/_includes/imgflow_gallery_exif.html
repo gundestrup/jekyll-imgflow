@@ -1,0 +1,7 @@
+{% if page.photo.exif.size > 0 %}
+<dl class="imgflow-exif">
+  {% for item in page.photo.exif %}
+  <dt>{{ item.label | escape }}</dt><dd>{{ item.value | escape }}</dd>
+  {% endfor %}
+</dl>
+{% endif %}

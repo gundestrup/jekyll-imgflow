@@ -1,5 +1,35 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Folder gallery** (opt-in, `imgflow.gallery.enabled: true`). Turns a folder
+  tree (default `assets/images/originals_gallery/`) into browsable pages:
+  - folder pages with cover thumbnails and photo counts, a breadcrumb and an
+    optional per-folder `_index.md` (title, cover, Markdown introduction);
+  - photo pages with a 512 px view, a click-to-open 2000 px modal with
+    previous/next navigation, and a download icon with one link per size
+    (120/512/2000 px);
+  - optional camera information (`exif: true`, read with `exiftool`, never GPS);
+  - a scrollable film roll showing 5 frames on each side of the current one
+    (`roll`), which has an orange frame, and gliding to the selected frame;
+  - a default style modelled on Piwigo's default theme (dark breadcrumb bar,
+    orange accent, colour variables), with folders as closed books and photos in
+    a black rounded frame (plain CSS, overridable include).
+
+  Photos are documents in a `gallery` collection, so jekyll-client-search can
+  index them; the thumbnail is wired in as `icon_url`. The gallery reuses the
+  existing engine (provider, quality, cache, manifest, usage-driven publication),
+  needs a local image tool (sharp, libvips or ImageMagick) and keeps only its own
+  settings under `imgflow.gallery`. Layouts and includes ship in the gem and are
+  registered in memory: a file of the same name in the site wins and nothing is
+  copied into the site. New `gallery_image` Liquid filter and `Config#scoped`.
+  See `docs/usage/gallery.md`.
+- The ImgFlow modal supports previous/next buttons and arrow keys
+  (`data-imgflow-prev` / `data-imgflow-next`) and opens automatically for
+  `#big` on triggers marked `data-imgflow-autoopen`.
+
 ## [1.0.0] - 2026-12-13
 
 ### Changed — BREAKING

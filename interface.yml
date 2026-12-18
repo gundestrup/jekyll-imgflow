@@ -33,7 +33,8 @@ tags:
     - parent-
     - picture-
     - source-
-filters: []
+filters:
+- gallery_image
 config:
   imgflow:
   - backend_priority
@@ -41,6 +42,7 @@ config:
   - fallback_format
   - flyimg_url
   - formats
+  - gallery
   - image_modal
   - imgproxy_url
   - input_formats

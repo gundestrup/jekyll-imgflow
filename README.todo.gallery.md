@@ -24,6 +24,7 @@ last major section.
 
 ## Contents
 
+- Implementation status
 - Specification (DECIDED)
 - Why this fits Jekyll's built-ins — and the sibling-plugin precedent
 - Folder naming and publication
@@ -47,6 +48,55 @@ last major section.
 - Plan review (2026-12-17)
 - Documentation and release checklist
 - Open questions
+
+## Implementation status
+
+**Core gallery implemented on branch `gallery` (2026-12-17); user docs in
+`docs/usage/gallery.md`.** Done: settings, tree/slugs/sidecar/sizing, generator
+(collection documents + virtual folder pages), gem layouts registered in memory,
+`gallery_image` filter, modal prev/next, search auto-wiring (`icon_url`),
+directory validation/exclusion/original filtering, `rake imgflow:clean`, specs
+(unit + real builds), interface and changelog.
+
+**Where the implementation differs from the design below (the code wins):**
+
+- **Config reuse instead of a second engine.** There is no scoped second
+  component set and no second manifest. `imgflow.gallery` holds only the
+  gallery-specific settings; `Config#scoped` returns a copy with the gallery's
+  originals/output/sizes/format/quality, and providers, cache directory and the
+  single manifest are shared. Gallery originals use their **site-relative path**
+  as manifest key (`assets/images/originals_gallery/…`), which the existing
+  "external input" logic already treats as cleanup-safe and which cannot collide
+  with website originals. `Gallery::OperationProcessor` (a small subclass) only
+  changes the output sub-folder and builds the square thumbnail from the
+  existing crop and resize operations. This makes the "Reusing the engine and
+  its cleanup" section and its seam table largely obsolete.
+- **Layouts** are registered in memory (`GemLayout`) as decided in the plan
+  review; the install task was not needed and was not built.
+- **`previous_photo` / `next_photo`** replace `prev` / `next`: on collection
+  documents `page.next` and `page.previous` are Jekyll methods and shadow front
+  matter keys (found by a real build).
+- **Thumbnails** are produced by chaining the `crop` (ratio 1:1) and `resize`
+  operations, which is provider independent (probe 1 resolved).
+- Config keys are `format` (a single output format) instead of `formats`, and
+  there is no `search` block: the `icon_url` wiring is automatic when
+  `client_search.collections` lists the gallery collection.
+- `site.data["imgflow_gallery"]` is not exposed yet.
+
+**Added since:** a basic version of WP5 — opt-in `exif` (camera, lens, focal length,
+aperture, shutter, ISO, date) read with the `exiftool` CLI in one process, no GPS, shown
+on photo pages — plus the download column and the film roll on photo pages (`roll: 5`
+frames visible on each side, the current one in an orange frame) and a default style
+modelled on Piwigo's Modus theme. Still
+missing from WP5: the persistent metadata cache (every build re-reads the tags) and the
+`tags`/search enrichment.
+
+**Not implemented yet (unchanged plan below):** the metadata cache, GPS links (WP7), location tags (WP10), date pages (WP8),
+places pages (WP11), the map (WP9), the search `tags`/`content` enrichment from
+metadata, the `rake imgflow:install_gallery_templates` eject task, and the
+remaining probes (Jekyll 4.0 for `GemLayout`, provider orientation and metadata
+stripping, `--incremental` behavior of the generated documents under
+`jekyll serve`).
 
 ## Specification (owner, DECIDED)
 

@@ -103,9 +103,8 @@ module JekyllImgFlow
       # regeneration time. This is the manual cleanup mechanism — nothing is
       # deleted automatically per build.
       def clean_cache
-        output, cache_dir = cleanable_directories
         removed = []
-        [output, cache_dir].each do |dir|
+        cleanable_directories.each do |dir|
           path = File.join(Dir.pwd, dir)
           next unless File.directory?(path)
 
@@ -131,10 +130,13 @@ module JekyllImgFlow
         imgflow = site_config["imgflow"] || {}
         shared = site_config["shared_images_configs"] || {}
         merged = shared.merge(imgflow)
-        [
+        directories = [
           merged["output"] || Config::DEFAULT_OUTPUT,
           merged["cache_dir"] || Config::DEFAULT_CACHE_DIR
         ]
+        gallery = merged["gallery"]
+        directories << (gallery["output"] || Gallery::Settings::DEFAULTS["output"]) if gallery.is_a?(Hash)
+        directories
       rescue StandardError
         [Config::DEFAULT_OUTPUT, Config::DEFAULT_CACHE_DIR]
       end

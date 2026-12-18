@@ -13,6 +13,7 @@ Welcome to the ImgFlow documentation. This index links to all guides and referen
 - **[Tags Reference](usage/tags.md)** — Available Jekyll tags
 - **[Presets System](usage/presets.md)** — Using image presets
 - **[Preset Examples](usage/preset-examples.md)** — Practical preset examples
+- **[Folder Gallery](usage/gallery.md)** — Browsable photo gallery from a folder tree (opt-in)
 - **[Picture Tag Migration](picture_tag_migration.md)** — Migrate from Jekyll Picture Tag
 
 ## Development

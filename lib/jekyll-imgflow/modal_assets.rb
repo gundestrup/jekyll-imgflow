@@ -15,6 +15,11 @@ module JekyllImgFlow
       width:3rem;height:3rem;border-radius:50%;cursor:pointer;
       display:flex;align-items:center;justify-content:center;line-height:1}
       .imgflow-modal-close:hover{background:rgba(255,255,255,.4)}
+      .imgflow-modal-nav{position:absolute;top:50%;transform:translateY(-50%);
+      background:rgba(255,255,255,.2);border:none;color:#fff;font-size:2.5rem;
+      width:3rem;height:4rem;border-radius:4px;cursor:pointer;line-height:1}
+      .imgflow-modal-nav:hover{background:rgba(255,255,255,.4)}
+      .imgflow-modal-prev{left:1rem}.imgflow-modal-next{right:1rem}
       @keyframes imgflow-fade{from{opacity:0}to{opacity:1}}
     CSS
 
@@ -38,9 +43,24 @@ module JekyllImgFlow
       b.className='imgflow-modal-close';b.setAttribute('aria-label','Close');
       b.innerHTML='&times;';
       o.appendChild(b);o.appendChild(p);document.body.appendChild(o);
+      var prev=trigger.getAttribute('data-imgflow-prev');
+      var next=trigger.getAttribute('data-imgflow-next');
+      function go(u){window.location.href=u+'#big';}
+      function nav(u,cls,label,sign){if(!u)return;
+      var n=document.createElement('button');
+      n.className='imgflow-modal-nav '+cls;n.setAttribute('aria-label',label);
+      n.textContent=sign;
+      n.addEventListener('click',function(e){e.stopPropagation();go(u);});
+      o.appendChild(n);}
+      nav(prev,'imgflow-modal-prev','Previous image','\u2039');
+      nav(next,'imgflow-modal-next','Next image','\u203a');
       function c(){document.body.removeChild(o);
-      document.removeEventListener('keydown',k);}
-      function k(e){if(e.key==='Escape')c();}
+      document.removeEventListener('keydown',k);
+      if(window.location.hash==='#big'&&window.history.replaceState)
+      window.history.replaceState(null,'',window.location.pathname+window.location.search);}
+      function k(e){if(e.key==='Escape')c();
+      else if(e.key==='ArrowLeft'&&prev)go(prev);
+      else if(e.key==='ArrowRight'&&next)go(next);}
       o.addEventListener('click',function(e){
       if(e.target===o||e.target===b)c();});
       document.addEventListener('keydown',k);}
@@ -48,6 +68,9 @@ module JekyllImgFlow
       var t=e.target.closest('[data-imgflow-modal]');
       if(!t)return;e.preventDefault();
       openModal(t,t.getAttribute('data-imgflow-alt'));});
+      if(window.location.hash==='#big'){
+      var auto=document.querySelector('[data-imgflow-modal][data-imgflow-autoopen]');
+      if(auto)openModal(auto,auto.getAttribute('data-imgflow-alt'));}
       })();
     JS
 

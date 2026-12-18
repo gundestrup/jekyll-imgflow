@@ -22,6 +22,12 @@ libvips (compiled in) | Go | 31.27† | 2017 | 10.5k | 2025-12-XX | 2026-03-13 |
 | [Flyimg](https://github.com/flyimg/flyimg) | ✅ | ❌ | ✅ | ❌ | ❌ | ~15 | 
 ImageMagick (via PHP Imagick) | PHP | N/A† | 2016 | 1.2k | 2025-12-XX | 
 2026-03-05 |
+
+## Folder gallery
+
+The [folder gallery](usage/gallery.md) needs a local provider (sharp, libvips or
+ImageMagick). HTTP providers cannot reach its originals, which are never published.
+
 ## Performance Notes
 Performance data from enhanced benchmark (7 test images, 4 sizes, 4 formats):
 **🏆 Performance Rankings:**
