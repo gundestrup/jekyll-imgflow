@@ -442,17 +442,17 @@ RSpec.describe "Gallery build", :integration, :slow, :system do
     expect(mtimes("assets/images/optimized_gallery/**/*")).to eq(variants)
   end
 
-  it "rebuilds nothing when only the date changes" do
+  it "rebuilds no gallery page when only the date changes" do
     scaffold
     build
-    pages = mtimes("**/*.html")
+    pages = mtimes("gallery/**/*.html")
 
     build(extra: { "time" => Time.now + (2 * 24 * 60 * 60) })
 
-    expect(mtimes("**/*.html")).to eq(pages)
+    expect(mtimes("gallery/**/*.html")).to eq(pages)
   end
 
-  it "re-renders a page whose own content renders site.time, and nothing else" do
+  it "re-renders the site's own pages, but no gallery page, when time passes" do
     scaffold
     write("stamp.html", "---\n---\n{{ site.time }}\n")
     build
@@ -482,17 +482,19 @@ RSpec.describe "Gallery build", :integration, :slow, :system do
     expect(changed.size).to be < before_pages.size
   end
 
-  it "shares the render cache between development and production" do
+  it "renders again for production but reuses the images and metadata" do
     scaffold
     build
-    pages = mtimes("**/*.html")
+    pages = mtimes("gallery/**/*.html")
 
     allow(Jekyll).to receive(:env).and_return("production")
     expect_any_instance_of(JekyllImgFlow::OperationProcessor).not_to receive(:process_operation)
     expect(JekyllImgFlow::Gallery::Exif).not_to receive(:run)
     build
 
-    expect(mtimes("**/*.html")).to eq(pages)
+    rebuilt = mtimes("gallery/**/*.html")
+    expect(rebuilt.keys).to match_array(pages.keys)
+    expect(rebuilt.reject { |path, time| pages[path] == time }.keys).to match_array(pages.keys)
   end
 
   it "rebuilds only the affected pages when one photo is added" do

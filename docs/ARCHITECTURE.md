@@ -29,7 +29,8 @@ lib/jekyll-imgflow/
 ├── preset_manager.rb            # Manage and process presets
 ├── processing_stats.rb          # Cache hit/miss and per-operation metrics
 ├── provider_registry.rb         # Manage available providers
-├── render_cache.rb              # Skip pages whose whole render input is unchanged
+├── render_cache.rb              # Skip gallery pages whose whole render input is unchanged
+├── template_usage.rb            # What the templates around the gallery pages read
 ├── static_file_registrar.rb     # Register emitted files as StaticFile for publication
 ├── tag_render_helpers.rb        # Render-time tag helpers (input resolution, dependencies)
 ├── tag_scanner.rb               # [OPTIONAL] Scan content for validation/reporting
@@ -210,19 +211,26 @@ BuildTimeProcessor.process_changed_images()
 
 ### **Persistent render cache**
 
-Before rendering, `HooksSetup.apply_render_cache` fingerprints every page and
-collection document through `RenderCache`. The fingerprint covers the item's
-baked data/content plus the relevant site configuration, template/plugin sources,
-navigation index and future-dated-post set. The answer is written into Jekyll's
-regenerator cache, so unchanged items are skipped in every build mode — not only
-with `--incremental` — and the file already in `_site` is kept.
+Before rendering, `HooksSetup.apply_render_cache` fingerprints every generated
+gallery page through `RenderCache`. The answer is written into Jekyll's regenerator
+cache, so unchanged gallery pages are skipped in every build mode — not only with
+`--incremental` — and the file already in `_site` is kept. The site's own pages and
+posts may contain any Liquid, so they always render.
+
+The fingerprint covers the page's own data/content plus everything the templates
+around it can read: the environment, configuration, installed gem versions, template
+and plugin sources (every file type), `site.data`, and the address and front matter
+of every other page and document. `TemplateUsage` follows the gallery layouts and
+their includes; the text of other pages, the static file list, the gallery overview
+(`site.data.imgflow_gallery`) and the clock count only when one of those templates
+uses them. The destination is part of it too, so building into two directories does
+not mix them up. A Ruby plugin that adds other pages' text, outside files or the time
+of day to gallery pages is not detected.
 
 Images referenced by skipped pages are re-registered from the manifest's persisted
 page usage. If a generated file is missing, the affected pages are forced to render
 so their tags regenerate it. Page usage for re-rendered pages is reset and rebuilt;
 `RenderCache.persist` writes the new fingerprints with the manifest at `post_write`.
-Nothing environment-specific is part of rendering, so development and production
-share the cache.
 
 ### **Runtime Processing Flow (ImgflowTag)**
 

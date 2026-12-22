@@ -625,7 +625,7 @@ RSpec.describe "JekyllImgFlow Hooks", :unit do
                        ))
     end
 
-    it "seeds the regenerator so every page renders on the first build" do
+    it "always renders the site's own pages, also with --incremental" do
       cache_site.read
       expect(cache_site.pages).not_to be_empty
       JekyllImgFlow::HooksSetup.apply_render_cache(cache_site)
@@ -635,11 +635,11 @@ RSpec.describe "JekyllImgFlow Hooks", :unit do
       end
     end
 
-    it "enables the regenerator so the cache decides in every build, not only incremental" do
+    it "leaves Jekyll's regenerator off when there is no gallery page to skip" do
       cache_site.read
       JekyllImgFlow::HooksSetup.apply_render_cache(cache_site)
 
-      expect(cache_site.regenerator.send(:disabled?)).to be false
+      expect(cache_site.regenerator.send(:disabled?)).to be true
     end
   end
 

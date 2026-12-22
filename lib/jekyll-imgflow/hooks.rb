@@ -18,6 +18,7 @@ module JekyllImgFlow
       HooksSetup.validate_image_directories(site, config)
       HooksSetup.exclude_generated_directories(site, config)
       HooksSetup.warn_on_include_collision(site, config)
+      RenderCache.remember_config(site)
     end
 
     # Components will be initialized on first use (lazy loading)
@@ -280,8 +281,10 @@ module JekyllImgFlow
       directories.map { |dir| "#{dir.to_s.gsub(%r{\A/+}, '').chomp('/')}/" }
     end
 
-    # The persistent render cache: decide per page/document whether its whole
+    # The persistent render cache: decide per gallery page whether its whole
     # render input is unchanged and seed Jekyll's regenerator with the answer.
+    # The site's own pages always render, also with --incremental, so that
+    # their tags register the images they use.
     # Skipped pages keep the file already in the destination and their images
     # are published from the manifest's page usage instead of re-running their
     # tags; re-rendered pages re-register exactly what they use.
@@ -293,12 +296,7 @@ module JekyllImgFlow
 
       each_renderable(site) do |item, key, candidates|
         candidates.each { |candidate| candidates_map[candidate] = key }
-        render = !item.respond_to?(:write?) || item.write?
-        if render
-          render = RenderCache.decide(site, key, item.destination(site.dest),
-                                      item.data, item.content.to_s)
-        end
-        (render ? rendered_keys : skipped_keys).concat(candidates)
+        (render_item?(site, item, key) ? rendered_keys : skipped_keys).concat(candidates)
       end
 
       return unless manifest
@@ -306,6 +304,13 @@ module JekyllImgFlow
       publish_for_skipped(site, manifest, skipped_keys, candidates_map)
       manifest.reset_page_usage(rendered_keys)
       site.imgflow_components[:render_candidates] = candidates_map.keys
+    end
+
+    def render_item?(site, item, key)
+      return false if item.respond_to?(:write?) && !item.write?
+      return RenderCache.force(site, key) unless RenderCache.gallery_item?(item)
+
+      RenderCache.decide(site, key, item.destination(site.dest), item.data, item.content.to_s)
     end
 
     def each_renderable(site)

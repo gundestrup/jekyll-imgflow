@@ -67,14 +67,18 @@ RSpec.describe JekyllImgFlow::RenderCache, :unit do
     expect(excerpt).to be_a(Jekyll::Excerpt)
 
     expect(described_class.serialize_value(excerpt)).to eq(excerpt.content)
-    expect(described_class.excerpt_text(excerpt)).to eq(excerpt.content)
     expect(described_class.serialize_value({ b: [1, "x"], a: { c: true } }))
       .to eq("{a={c=true},b=[1,\"x\"]}")
   end
 
-  it "renders dates at day precision and handles nil" do
-    expect(described_class.date_display(nil)).to be_nil
-    expect(described_class.date_display(Time.utc(2024, 6, 14, 9, 12))).to eq("2024-06-14")
+  it "names other pages by address and reads objects the way templates do" do
+    write("index.md", "---\ntitle: Home\n---\nhi\n")
+    page = site_for.pages.first
+    pager = Class.new { def to_liquid = { "page" => 2 } }.new
+
+    expect(described_class.serialize_value([page])).to eq("[item:/]")
+    expect(described_class.serialize_value(pager)).to eq("{page=2}")
+    expect(described_class.serialize_value(Time.at(5))).to eq("5")
   end
 
   it "tracks the future-post list so a post crossing its date invalidates once" do
@@ -84,10 +88,10 @@ RSpec.describe JekyllImgFlow::RenderCache, :unit do
     later = site_for("future" => true, "time" => Time.utc(2031, 1, 1))
     still_earlier = site_for("future" => true, "time" => Time.utc(2029, 6, 1))
 
-    expect(described_class.future_posts_digest(earlier))
-      .not_to eq(described_class.future_posts_digest(later))
-    expect(described_class.future_posts_digest(earlier))
-      .to eq(described_class.future_posts_digest(still_earlier))
+    expect(described_class.future_digest(earlier))
+      .not_to eq(described_class.future_digest(later))
+    expect(described_class.future_digest(earlier))
+      .to eq(described_class.future_digest(still_earlier))
   end
 
   it "changes the index digest when another page's menu-visible data changes" do
@@ -99,15 +103,49 @@ RSpec.describe JekyllImgFlow::RenderCache, :unit do
     expect(described_class.index_digest(a)).not_to eq(described_class.index_digest(b))
   end
 
-  it "carries the clock only for content that renders site.time" do
-    write("index.md", "---\n---\nhi\n")
-    a = site_for("time" => Time.utc(2030, 1, 1, 1))
-    b = site_for("time" => Time.utc(2030, 1, 1, 2))
+  it "ignores the build time given to documents without a date" do
+    write("_config.yml", "")
+    write("_notes/a.md", "---\ntitle: A\n---\nhi\n")
+    first, second = [1, 2].map do |hour|
+      site = site_for("collections" => { "notes" => { "output" => true } }, "time" => Time.utc(2030, 1, 1, hour))
+      site.collections["notes"].docs.each(&:date)
+      described_class.index_digest(site)
+    end
 
-    expect(described_class.item_digest(a, {}, "hello"))
-      .to eq(described_class.item_digest(b, {}, "hello"))
-    expect(described_class.item_digest(a, {}, "{{ site.time }}"))
-      .not_to eq(described_class.item_digest(b, {}, "{{ site.time }}"))
+    expect(first).to eq(second)
+  end
+
+  it "covers every file in the site's template directories, wherever they are configured" do
+    write("_partials/icon.svg", "one")
+    site = site_for("includes_dir" => "_partials")
+    first = described_class.source_digest(site)
+
+    write("_partials/icon.svg", "two")
+
+    expect(described_class.source_digest(site)).not_to eq(first)
+  end
+
+  it "covers the static file list only when a template reads it" do
+    site = site_for
+    reads = instance_double(JekyllImgFlow::TemplateUsage, mentions?: true)
+    ignores = instance_double(JekyllImgFlow::TemplateUsage, mentions?: false)
+    before = described_class.static_files_part(site, reads)
+    write("new.png", "x")
+    site.static_files << Jekyll::StaticFile.new(site, dir, "", "new.png")
+
+    expect(described_class.static_files_part(site, reads)).not_to eq(before)
+    expect(described_class.static_files_part(site, ignores)).to eq("")
+  end
+
+  it "takes only generated pages for gallery pages" do
+    write("index.md", "---\ngallery: true\n---\nhi\n")
+    site = site_for
+    generated = Jekyll::PageWithoutAFile.new(site, dir, "gallery", "index.html")
+
+    expect(described_class.gallery_item?(site.pages.first)).to be false
+    expect(described_class.gallery_item?(generated)).to be false
+    generated.data["gallery"] = true
+    expect(described_class.gallery_item?(generated)).to be true
   end
 
   it "decides skip from the stored fingerprint and the destination, and forces on request" do

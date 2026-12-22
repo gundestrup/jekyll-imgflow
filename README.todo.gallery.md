@@ -82,8 +82,9 @@ Implemented since the first core milestone:
   (2026-12-18); manifest checkpoints every few seconds, so a broken-off build
   resumes (2026-12-18; not while pages render, 2026-12-21); persistent
   stat-keyed file digests (by 2026-12-20); deletion/move cleanup (by
-  2026-12-20); and the persistent render cache shared between development and
-  production (2026-12-20). Dates of work after the first commit (2026-12-18)
+  2026-12-20); and the persistent render cache (2026-12-20; since 2026-12-22 for
+  gallery pages only, and no longer shared between development and production,
+  because that kept stale pages). Dates of work after the first commit (2026-12-18)
   are file creation/change dates; that work is still uncommitted.
 
 Verification already recorded:
@@ -138,7 +139,7 @@ user-facing gallery features:
    `related.enabled` analysis compares every indexed document with every other
    document, so adding 2,342 photos is a significant upstream build-cost decision.
 2. **Watch/incremental end-to-end probe.** The render cache is implemented and
-   covered by unit, second-build, deletion/move and environment-sharing specs,
+   covered by unit, second-build, deletion/move and stale-page specs,
    but a real gallery `jekyll serve` / watch / `--incremental` pass has not been
    recorded.
 3. **Manual browser pass.** Folder → photo → modal, keyboard navigation,
@@ -1222,8 +1223,8 @@ each file above has one responsibility.
   existing warning helper covers unpublished originals in general, not this
   unsupported gallery configuration.
 - ✅ **Incremental builds — solved 2026-12-20 by the render cache** (`RenderCache`): each
-  page's whole render input is fingerprinted and unchanged pages are skipped via
-  Jekyll's regenerator in every build mode; skipped pages publish their images
+  gallery page's whole render input is fingerprinted and unchanged ones are skipped via
+  Jekyll's regenerator in every build mode (the site's own pages always render); skipped pages publish their images
   from the manifest's page usage (which replaced `force_rerender_when_incremental`).
 - **Downloads publish all three sizes** — the `view` and `big` files are always
   referenced by the photo page and therefore always published, even if nobody

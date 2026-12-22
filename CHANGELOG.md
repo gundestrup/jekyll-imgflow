@@ -65,17 +65,20 @@
   (`ManifestManager#file_digest_for`), and the obsolete-defaults cleanup skips
   external (gallery) entries.
 
-- **Persistent render cache**: every rendered page is fingerprinted (data,
-  content, site configuration, template sources, navigation index) and skipped
-  when its render input is unchanged; its images are published from the
-  manifest's page usage instead of re-running the tags. Rendering is
-  environment-independent, so development and production share the cache and
-  only changed pages are rebuilt (adding one photo re-renders ~6 pages instead
-  of the whole site). Gallery photos that are deleted or moved now have their
-  manifest entry and generated files removed on the next build.
+- **Persistent render cache** for gallery pages: an unchanged gallery page is skipped
+  and its images are published from the manifest's page usage instead of re-running the
+  tags (adding one photo re-renders ~6 gallery pages). The site's own pages and posts
+  always render. A change to the environment, configuration, templates, plugins,
+  `_data`, or another page's address or front matter renders the gallery pages again.
+  Gallery photos that are deleted or moved now have their manifest entry and generated
+  files removed on the next build.
 
 ### Fixed
 
+- Unchanged gallery pages were sometimes all rendered again: Jekyll adds derived
+  settings to `config["kramdown"]` when it first converts Markdown, and that counted as
+  a configuration change. The configuration is now compared as it was when the site was
+  created.
 - Jekyll emptied its whole disk cache (`.jekyll-cache`) on every build: ImgFlow
   added its generated directories to `exclude` after the site was created, so
   Jekyll's two configuration checks always disagreed. The excludes are now added

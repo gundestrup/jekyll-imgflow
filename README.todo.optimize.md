@@ -6,6 +6,13 @@ Observations from the 2026-12-21 gundestrup.dk dev-server investigation
 `lib/jekyll-imgflow/hooks.rb`. Related findings for `jekyll-fingerprint-flow`
 and the Flow theme toolchain are noted separately at the bottom.
 
+✅ 2026-12-22 — **Stale pages fixed.** The cache covered every page of the site but
+missed `jekyll.environment`, `_data`, includes that are not HTML, `include_relative`,
+other pages' addresses, tags, descriptions and text, and a second destination.
+Now only gallery pages are skipped, and their fingerprint covers what the templates
+around them can read (`TemplateUsage`). The notes below describe the older behaviour
+where they say "every page" or "the whole site": read "every gallery page".
+
 ## Observed behaviour
 
 - A no-change build is fast once the render cache is warm (render cache
@@ -35,7 +42,8 @@ and the Flow theme toolchain are noted separately at the bottom.
 
 `config_digest` should ignore configuration that only affects post-write
 processing or deployment, not rendered page content, so development and
-production configs share the render cache. Candidates:
+production configs share the render cache. (Since 2026-12-22 the environment itself is
+part of the fingerprint, so this only helps builds in the same environment.) Candidates:
 
 - `fingerprint_flow` (post-write URL rewriting),
 - `purgecss` (post-write CSS stripping),

@@ -374,28 +374,28 @@ the next build reads the metadata again.
 
 ## Build caching
 
-Every rendered page is fingerprinted (its data and content plus the site
-configuration, the template and plugin sources and the navigation index) and the
-fingerprints are kept in the manifest. A page whose whole render input is
-unchanged is skipped and the file already in the destination is kept — its
-images are published from the manifest's page usage, and its tags do not run.
-Nothing environment-specific reaches rendering, so **development and production
-share the cache**: a production build after a development build rebuilds only
-what actually changed (images and metadata are never re-compressed either —
-they are keyed by content and stat).
+Rendering thousands of photo pages takes minutes, so an unchanged gallery page is
+skipped and the file already in the destination is kept. Your own pages and posts
+always render. Each gallery page has a fingerprint, kept in the manifest, of
+everything it can show: its own data, the configuration, the environment, the
+template and plugin sources, `_data`, and the address and front matter of your other
+pages (menus and listings show those).
 
-Concretely, adding one photo re-renders about six pages: its own page, the
-folder and ancestor folder pages (counts and tiles), and the neighbouring photo
-pages in the same folder (film roll and previous/next). Deleting or moving a
-photo also removes its manifest entry and generated files right away. Editing a
-post title or date re-renders everything (the navigation of every page shows
-it), while a body-only edit rebuilds just that post. A template or
-configuration change rebuilds everything. **Nothing rebuilds just because time
-passes**: a page whose own content renders `site.time` (jekyll-feed's
-`feed.xml` `<updated>`) re-renders on each build, and the templates'
-future-post filter (`d.date <= site.time`) invalidates exactly when a
-future-dated post crosses its date (the future-post list is part of the
-fingerprint).
+- **Adding one photo** re-renders about six gallery pages: its own page, the folder
+  and its parent folders (counts and tiles), and the neighbouring photo pages.
+- **Editing the text of a post** re-renders no gallery pages, unless the layout around
+  them prints post texts or excerpts.
+- **Changing front matter, `_data`, a template, a plugin or the configuration**
+  re-renders every gallery page.
+- **Switching between development and production** re-renders every gallery page,
+  because templates can differ by environment. Images and metadata are reused.
+- **Time passing** changes nothing by itself. A layout that prints the year is updated
+  at New Year, and a future-dated post when its date arrives. A layout that prints the
+  full build time makes every gallery page render on every build.
+
+Deleting or moving a photo also removes its manifest entry and generated files right
+away. If a Ruby plugin of your own puts other content into gallery pages (post texts,
+files outside the site, the time of day), delete `_site` to render them all again.
 
 ## Ejecting the templates
 
