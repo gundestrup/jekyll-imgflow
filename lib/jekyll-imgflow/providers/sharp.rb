@@ -57,8 +57,7 @@ module JekyllImgFlow
         parts = watermark_parts(wm_op)
         gravity = translate_position(parts[:position])
 
-        command_parts = ["sharp", "-i", base_path.shellescape,
-                         "-o", output_path.shellescape]
+        command_parts = io_parts(base_path, output_path)
 
         add_format_quality(command_parts)
 
@@ -108,7 +107,7 @@ module JekyllImgFlow
         resize_op = find_op(:resize)
 
         # sharp -i input.jpg -o output.jpg resize width [height] -f format -q quality
-        command_parts = ["sharp", "-i", input_path.shellescape, "-o", output_path.shellescape]
+        command_parts = io_parts(input_path, output_path)
 
         # Add resize
         command_parts += if resize_op[:height]
@@ -130,13 +129,16 @@ module JekyllImgFlow
           interestingness = smartcrop_interestingness(geo[:keep])
 
           # sharp -i input.jpg -o output.jpg smartcrop width height --interesting=attention
-          ["sharp", "-i", input_path.shellescape, "-o", output_path.shellescape,
+          [*io_parts(input_path, output_path),
            "smartcrop", geo[:width].to_s, geo[:height].to_s,
            "--interesting=#{interestingness}"].join(" ")
         else
           # Use basic extract for manual cropping or when no keep parameter
           # sharp -i input.jpg -o output.jpg extract top left width height
-          ["sharp", "-i", input_path.shellescape, "-o", output_path.shellescape,
+          # Crop coordinates come from the upright dimensions (FastImage), so the
+          # extract must run on the rotated image: sharp rotates before it
+          # extracts, and without the flag they go out of bounds.
+          [*io_parts(input_path, output_path),
            "extract", geo[:y].to_s, geo[:x].to_s, geo[:width].to_s,
            geo[:height].to_s].join(" ")
         end
@@ -144,7 +146,7 @@ module JekyllImgFlow
 
       def build_copy_command(input_path, output_path)
         # sharp -i input.jpg -o output.jpg -f format -q quality
-        command_parts = ["sharp", "-i", input_path.shellescape, "-o", output_path.shellescape]
+        command_parts = io_parts(input_path, output_path)
 
         add_format_quality_alpha(command_parts)
         command_parts.join(" ")
@@ -157,6 +159,14 @@ module JekyllImgFlow
       end
 
       private
+
+      # Input and output arguments. Sharp drops metadata by itself but rotates by
+      # EXIF orientation only when asked.
+      def io_parts(input_path, output_path)
+        parts = ["sharp", "-i", input_path.shellescape, "-o", output_path.shellescape]
+        parts << "--autoOrient" if rotated?(input_path)
+        parts
+      end
 
       def add_format_quality(command_parts)
         format_op = find_op(:format)

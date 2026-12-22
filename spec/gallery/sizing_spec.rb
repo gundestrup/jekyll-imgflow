@@ -23,23 +23,13 @@ RSpec.describe JekyllImgFlow::Gallery::Sizing, :unit do
     end
   end
 
-  describe ".square" do
-    it "is a size x size square" do
-      expect(described_class.square(120, 4000, 3000)).to eq("width" => 120, "height" => 120)
-    end
-
-    it "is capped at the shorter side of small originals" do
-      expect(described_class.square(120, 100, 80)).to eq("width" => 80, "height" => 80)
-    end
-  end
-
   describe ".variants" do
     let(:fixture) { File.join(__dir__, "../fixtures/originals/artificial-large.jpg") }
 
     it "returns thumb, view and big for a real image" do
       result = described_class.variants(fixture, sizes)
       expect(result.keys).to eq(%w[thumb view big])
-      expect(result["thumb"]).to eq("width" => 120, "height" => 120)
+      expect(result["thumb"]).to eq("width" => 120, "height" => 80)
       expect(result["view"]["width"]).to be <= 512
       expect(result["big"]["width"]).to be <= 2000
     end
@@ -54,10 +44,17 @@ RSpec.describe JekyllImgFlow::Gallery::Sizing, :unit do
       expect(described_class.variants("/nonexistent/x.jpg", sizes)).to be_nil
     end
 
-    it "swaps the stored dimensions for EXIF orientations 5-8" do
-      image = instance_double(FastImage, size: [400, 300], orientation: 6)
-      allow(FastImage).to receive(:new).and_return(image)
-      expect(described_class.dimensions("x.jpg")).to eq([300, 400])
+    it "returns nil when FastImage raises on an unreadable file" do
+      path = File.join(Dir.mktmpdir, "broken.jpg")
+      File.write(path, "x")
+      allow(FastImage).to receive(:new).and_raise(FastImage::UnknownImageType, "unknown")
+
+      expect(described_class.variants(path, sizes)).to be_nil
+    end
+
+    it "gives the upright size of a photo stored sideways (EXIF orientation 6)" do
+      rotated = File.join(__dir__, "fixtures/rotated-gps.jpg") # stored 300x200
+      expect(described_class.dimensions(rotated)).to eq([200, 300])
     end
   end
 end

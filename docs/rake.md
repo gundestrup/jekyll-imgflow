@@ -82,6 +82,8 @@ The preset tasks are enabled in consuming sites by adding
 - `rake imgflow:presets` - List built-in presets and their install status
 - `rake imgflow:install_presets` - Copy built-in presets into the site's `_data/imgflow/presets/`
 - `rake 'imgflow:install_presets[true]'` - Overwrite modified preset copies
+- `rake imgflow:install_gallery_templates` - Copy the gallery layouts and includes into the site's `_layouts/` and `_includes/`
+- `rake 'imgflow:install_gallery_templates[true]'` - Overwrite modified gallery template copies
 - `rake imgflow:clean` - Remove the generated output and cache directories (including `imgflow.gallery.output` when a `gallery` block is configured). Always safe: in usage-driven generation the cache is disposable and everything regenerates on demand at the next build — it only costs regeneration time. This is the manual cleanup mechanism; nothing is deleted automatically per build
 - `rake help` - Show this help
 

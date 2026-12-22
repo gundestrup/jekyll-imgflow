@@ -137,6 +137,17 @@ RSpec.describe JekyllImgFlow::BuildTimeProcessor, :unit do
     end
   end
 
+  describe "#source_digest_changed?" do
+    it "compares the fresh digest with the digests of the existing default versions" do
+      manifest = processor.instance_variable_get(:@manifest)
+      manifest.register_version(test_images.first, "/out.jpg", { width: 400 }, :default, nil,
+                                "old-digest", "sharp")
+
+      expect(processor.send(:source_digest_changed?, test_images.first, "old-digest")).to be false
+      expect(processor.send(:source_digest_changed?, test_images.first, "new-digest")).to be true
+    end
+  end
+
   describe "#process_changed_images" do
     it "processes all original images" do
       results = processor.process_changed_images
@@ -266,14 +277,12 @@ RSpec.describe JekyllImgFlow::BuildTimeProcessor, :unit do
       allow(components[:manifest]).to receive(:save)
       allow(components[:manifest]).to receive(:cleanup_deleted_originals)
       allow(components[:manifest]).to receive(:cleanup_obsolete_defaults)
-      allow(components[:manifest]).to receive(:reset_page_usage)
 
       processor.process_changed_images
 
       expect(components[:manifest]).to have_received(:save)
       expect(components[:manifest]).to have_received(:cleanup_deleted_originals)
       expect(components[:manifest]).to have_received(:cleanup_obsolete_defaults)
-      expect(components[:manifest]).to have_received(:reset_page_usage)
     end
 
     it "records skipped existing outputs as cache hits" do
@@ -665,7 +674,7 @@ RSpec.describe JekyllImgFlow::BuildTimeProcessor, :unit do
       allow(Jekyll).to receive(:env).and_return("development")
       manifest = ud_processor.instance_variable_get(:@manifest)
 
-      expect(manifest).to receive(:reset_page_usage).at_least(:once).and_call_original
+      expect(manifest).to receive(:cleanup_deleted_originals).at_least(:once).and_call_original
 
       ud_processor.process_changed_images
     end

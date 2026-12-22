@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require "etc"
+require_relative "settings_options"
+
 module JekyllImgFlow
   module Gallery
     # Validated view of the `imgflow.gallery` config block.
@@ -8,6 +11,8 @@ module JekyllImgFlow
     # Compression, providers, backend priority and the cache directory are
     # inherited from the main ImgFlow config — the gallery reuses the engine.
     class Settings
+      include SettingsOptions
+
       ROLES = %w[thumb view big].freeze
       FORMATS = %w[avif webp jpg png].freeze
       DEFAULT_SIZES = { "thumb" => 120, "view" => 512, "big" => 2000 }.freeze
@@ -21,11 +26,12 @@ module JekyllImgFlow
         "output" => "assets/images/optimized_gallery",
         "format" => "avif"
       }.freeze
-      KNOWN_KEYS = (DEFAULTS.keys + %w[enabled sizes quality sitemap exif roll]).freeze
+      KNOWN_KEYS = (DEFAULTS.keys + %w[enabled sizes quality sitemap exif roll jobs search
+                                       gps location dates places map]).freeze
       URL_PATTERN = %r{\A(/[\w.~-]+)*\z}
       LABEL_PATTERN = /\A[A-Za-z0-9_-]+\z/
 
-      attr_reader :url, :title, :collection, :layout, :originals, :output, :sizes, :format, :roll
+      attr_reader :url, :title, :collection, :layout, :originals, :output, :sizes, :format, :roll, :jobs
 
       # @param config [JekyllImgFlow::Config] the main (parent) config
       def self.enabled?(config)
@@ -39,6 +45,7 @@ module JekyllImgFlow
         @enabled = boolean("enabled", false)
         @sitemap = boolean("sitemap", false)
         @exif = boolean("exif", false)
+        @search = boolean("search", true)
         assign_values
       end
 
@@ -50,9 +57,62 @@ module JekyllImgFlow
         @sitemap
       end
 
+      # List pictures and albums in jekyll-client-search's results.
+      def search?
+        @search
+      end
+
       # Show camera information on photo pages (needs the exiftool command).
       def exif?
         @exif
+      end
+
+      def gps?
+        @gps["enabled"]
+      end
+
+      def gps_links
+        @gps["links"]
+      end
+
+      def gps_precision
+        @gps["precision"]
+      end
+
+      def location?
+        @location["enabled"]
+      end
+
+      def location_level
+        @location["level"]
+      end
+
+      def location_max_distance_km
+        @location["max_distance_km"]
+      end
+
+      def dates?
+        @dates["enabled"]
+      end
+
+      def dates_path
+        @dates["path"]
+      end
+
+      def places?
+        @places["enabled"]
+      end
+
+      def places_path
+        @places["path"]
+      end
+
+      def map?
+        @map["enabled"]
+      end
+
+      def map_path
+        @map["path"]
       end
 
       # Quality for a size role: gallery.quality (a number or a per-role map),
@@ -90,7 +150,14 @@ module JekyllImgFlow
         @format = choice("format", FORMATS)
         @sizes = parse_sizes
         @roll = parse_roll
+        @jobs = parse_jobs
+        @gps = parse_gps
+        @location = parse_location
+        @dates = parse_page_block("dates", SettingsOptions::DEFAULT_DATES)
+        @places = parse_page_block("places", SettingsOptions::DEFAULT_PLACES)
+        @map = parse_page_block("map", SettingsOptions::DEFAULT_MAP)
         validate_quality!
+        validate_dependencies!
       end
 
       def string(key)
@@ -172,6 +239,15 @@ module JekyllImgFlow
         return value if value.is_a?(Integer) && value >= 0
 
         raise ArgumentError, "imgflow.gallery.roll must be an integer >= 0, got: #{value.inspect}"
+      end
+
+      # Threads that generate missing images ahead of rendering; 1 = one at a time.
+      # The tools use several threads themselves, so the default is half the cores.
+      def parse_jobs
+        value = @raw.fetch("jobs") { [Etc.nprocessors / 2, 1].max }
+        return value if value.is_a?(Integer) && value.positive?
+
+        raise ArgumentError, "imgflow.gallery.jobs must be a positive integer, got: #{value.inspect}"
       end
 
       def validate_quality!

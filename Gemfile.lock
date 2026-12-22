@@ -4,7 +4,7 @@ PATH
     jekyll-imgflow (1.0.0)
       benchmark (~> 0.5.0)
       fastimage (~> 2.4.1)
-      jekyll (>= 4.0, < 5.0)
+      jekyll (>= 4.4.1, < 5.0)
 
 GEM
   remote: https://rubygems.org/
@@ -23,7 +23,7 @@ GEM
     crack (1.0.1)
       bigdecimal
       rexml
-    csv (3.3.7)
+    csv (3.3.8)
     debug (1.11.2)
       irb (~> 1.10)
       reline (>= 0.3.8)
@@ -33,16 +33,20 @@ GEM
       http_parser.rb (~> 0)
     erb (6.1.0)
     eventmachine (1.2.7)
+    exiftool (1.4.3)
+      json
+    exiftool_vendored (13.59.0)
+      exiftool (>= 0.7.0)
     fastimage (2.4.3)
     ffi (1.17.4)
     ffi (1.17.4-arm64-darwin)
     ffi (1.17.4-x86_64-linux-gnu)
     forwardable-extended (2.6.0)
-    google-protobuf (4.37.0)
+    google-protobuf (4.37.1)
       rake (~> 13.3)
-    google-protobuf (4.37.0-arm64-darwin)
+    google-protobuf (4.37.1-arm64-darwin)
       rake (~> 13.3)
-    google-protobuf (4.37.0-x86_64-linux-gnu)
+    google-protobuf (4.37.1-x86_64-linux-gnu)
       rake (~> 13.3)
     hashdiff (1.3.0)
     http_parser.rb (0.8.1)
@@ -73,6 +77,7 @@ GEM
       safe_yaml (~> 1.0)
       terminal-table (>= 1.8, < 4.0)
       webrick (~> 1.7)
+    jekyll-leaflet (0.2.1)
     jekyll-sass-converter (3.1.0)
       sass-embedded (~> 1.75)
     jekyll-watch (2.2.1)
@@ -101,7 +106,7 @@ GEM
     mime-types (3.7.1)
       logger
       mime-types-data (~> 3.2025, >= 3.2025.0507)
-    mime-types-data (3.2026.1209)
+    mime-types-data (3.2026.1216)
     objective_elements (1.1.2)
     ostruct (0.6.3)
     parallel (2.3.0)
@@ -135,7 +140,7 @@ GEM
     regexp_parser (2.13.4)
     reline (0.8.0)
       io-console (~> 0.9)
-    rexml (3.4.7)
+    rexml (3.5.0)
     rouge (4.7.0)
     rspec (3.13.2)
       rspec-core (~> 3.13.0)
@@ -224,8 +229,10 @@ PLATFORMS
 DEPENDENCIES
   bundler-audit (~> 0.9.3)
   debug (~> 1.11.2)
+  exiftool_vendored (~> 13.59.0)
   jekyll (~> 4.4.1)
   jekyll-imgflow!
+  jekyll-leaflet (= 0.2.1)
   jekyll_picture_tag (~> 2.1.3)
   ostruct (~> 0.6.1)
   parallel (~> 2.2)
@@ -254,20 +261,22 @@ CHECKSUMS
   colorator (1.1.0) sha256=e2f85daf57af47d740db2a32191d1bdfb0f6503a0dfbc8327d0c9154d5ddfc38
   concurrent-ruby (1.3.8) sha256=b2f1be836e968ccc78ccfce277ea79c72a88633f22306782c16ff23fb415d1e1
   crack (1.0.1) sha256=ff4a10390cd31d66440b7524eb1841874db86201d5b70032028553130b6d4c7e
-  csv (3.3.7) sha256=15a3f16f6628da8664d455eb634e7f22031bcf53044923caf56975109e71b9f8
+  csv (3.3.8) sha256=1cac2923c8aace44c53f43953ab4ba38f347f4edccccec31c1e6036c09bf8a07
   debug (1.11.2) sha256=8f124b8f1811a1f02b28087fea6febd663176311ff378e148fbdffbcf001b894
   diff-lcs (1.6.2) sha256=9ae0d2cba7d4df3075fe8cd8602a8604993efc0dfa934cff568969efb1909962
   em-websocket (0.5.3) sha256=f56a92bde4e6cb879256d58ee31f124181f68f8887bd14d53d5d9a292758c6a8
   erb (6.1.0) sha256=23b3069b7da84f36519eb4a18f40bb8e79b98efa9afacdaaf19e39eff350037b
   eventmachine (1.2.7) sha256=994016e42aa041477ba9cff45cbe50de2047f25dd418eba003e84f0d16560972
+  exiftool (1.4.3) sha256=40443c25f6942831976620a784d0e8a7f4a93250a267596f2112d06dee9e9a2d
+  exiftool_vendored (13.59.0) sha256=68ef216c12624e7ea997e003a8a73bae94bab1f18cdb4acb8bb7fb07f24db836
   fastimage (2.4.3) sha256=304457e3c35bfdaefda3f1dacab2222a96b230b8ce6977b6b54748c1cc7ec539
   ffi (1.17.4) sha256=bcd1642e06f0d16fc9e09ac6d49c3a7298b9789bcb58127302f934e437d60acf
   ffi (1.17.4-arm64-darwin) sha256=19071aaf1419251b0a46852abf960e77330a3b334d13a4ab51d58b31a937001b
   ffi (1.17.4-x86_64-linux-gnu) sha256=9d3db14c2eae074b382fa9c083fe95aec6e0a1451da249eab096c34002bc752d
   forwardable-extended (2.6.0) sha256=1bec948c469bbddfadeb3bd90eb8c85f6e627a412a3e852acfd7eaedbac3ec97
-  google-protobuf (4.37.0) sha256=405b47025fdb1cd733a5d9fe5e44d8221efa8ee0b3fc58830c4239bff63a6834
-  google-protobuf (4.37.0-arm64-darwin) sha256=3bc38a326e9cf10aaf9dec6088cda6bfd5e59d9b8a1b5c4c2999965752710a46
-  google-protobuf (4.37.0-x86_64-linux-gnu) sha256=53aeb6985838d39d7ef07afe046adac0b8d7f140b66db829c1a93583b2432596
+  google-protobuf (4.37.1) sha256=51d3eb0a10ca20ce61eb2eaafcf6a0c8c506e0ae6952dc81bf7ba9ff9532f48a
+  google-protobuf (4.37.1-arm64-darwin) sha256=b207b982ccd6faadf6b9b06273b71e0eefac67532f744c9596a66cf2b2488c5c
+  google-protobuf (4.37.1-x86_64-linux-gnu) sha256=dbfec358670257ab0aa7f4455404e88b5253d592af8c84b8243161d7d420c1ea
   hashdiff (1.3.0) sha256=0b6724b8f3fef3961acc09489b175698ce0b7fd22c9cc5aa559d280cc6b65649
   http_parser.rb (0.8.1) sha256=9ae8df145b39aa5398b2f90090d651c67bd8e2ebfe4507c966579f641e11097a
   i18n (1.15.2) sha256=00f9eb62412fe593b2a65a97daa75300d37abb8f7202ec748e94b6d46a9dd1b5
@@ -275,6 +284,7 @@ CHECKSUMS
   irb (1.19.0) sha256=55ee56acbdd6c9fe06a2e6909f46a24e5c41f45f16906bab04e8049cf46f1d27
   jekyll (4.4.1) sha256=4c1144d857a5b2b80d45b8cf5138289579a9f8136aadfa6dd684b31fe2bc18c1
   jekyll-imgflow (1.0.0)
+  jekyll-leaflet (0.2.1) sha256=a6781e0aca289028636d3231fd8e6cad5b617cfde1445cb72f99ed8019a6846c
   jekyll-sass-converter (3.1.0) sha256=83925d84f1d134410c11d0c6643b0093e82e3a3cf127e90757a85294a3862443
   jekyll-watch (2.2.1) sha256=bc44ed43f5e0a552836245a54dbff3ea7421ecc2856707e8a1ee203a8387a7e1
   jekyll_picture_tag (2.1.3) sha256=424fe07302c4b5c4495a5723f32d9150ad8cd139d5bfd7620cb305933c3578ce
@@ -288,7 +298,7 @@ CHECKSUMS
   logger (1.7.0) sha256=196edec7cc44b66cfb40f9755ce11b392f21f7967696af15d274dde7edff0203
   mercenary (0.4.0) sha256=b25a1e4a59adca88665e08e24acf0af30da5b5d859f7d8f38fba52c28f405138
   mime-types (3.7.1) sha256=9b985a987dc09f3ff2c6ad9ca61a8f4eea7b75ff33c55c101ae7251198590064
-  mime-types-data (3.2026.1209) sha256=40ba9727de74e5b7dea1495b0810f45fc7efde87dd22aeb57062a2aa5d3d8185
+  mime-types-data (3.2026.1216) sha256=23321585d9ac227920c65052adfca4ddab66e8efad189f00b8a99ad6701a4610
   objective_elements (1.1.2) sha256=583e3763a989e71c8f27c5ddc2592fb4d92bb86f6f41b770180d8d842d4504ca
   ostruct (0.6.3) sha256=95a2ed4a4bd1d190784e666b47b2d3f078e4a9efda2fccf18f84ddc6538ed912
   parallel (2.3.0) sha256=f75a3e904101ce6a1ccb6b8dc800cbafd42166d83330192438dcf29395167a6f
@@ -308,7 +318,7 @@ CHECKSUMS
   rdoc (8.1.0) sha256=befc37880a5cfd36dcb176c748b5fd5ee39dd3536a75e81824e4972ce230f60a
   regexp_parser (2.13.4) sha256=1d0547814f57e6f00946957bd0ca201bc42f42cfb08eee89df60998aedcd8a3b
   reline (0.8.0) sha256=20788797551cb692dfb7a6b7e2b7e4de8560f31ba96c13582b359c5851f59837
-  rexml (3.4.7) sha256=b54f660eccf6bde386725e01292b2e9552d522a14750021034656444b8f31618
+  rexml (3.5.0) sha256=d63d2e8236c2e84e5b57cd0f2dca948b37552672601d63b7a84492501264555c
   rouge (4.7.0) sha256=dba5896715c0325c362e895460a6d350803dbf6427454f49a47500f3193ea739
   rspec (3.13.2) sha256=206284a08ad798e61f86d7ca3e376718d52c0bc944626b2349266f239f820587
   rspec-core (3.13.7) sha256=c64ff16d9788119805cbc6a3f4b6d87cc22417c2d25976a3330de136896b5469

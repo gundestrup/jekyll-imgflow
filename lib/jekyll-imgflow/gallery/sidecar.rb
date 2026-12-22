@@ -9,7 +9,7 @@ module JekyllImgFlow
       FILE = "_index.md"
       MAX_BYTES = 256 * 1024
       MAX_TITLE = 200
-      EMPTY = { "title" => nil, "cover" => nil, "intro_html" => "" }.freeze
+      EMPTY = { "title" => nil, "cover" => nil, "gps" => nil, "intro_html" => "" }.freeze
 
       module_function
 
@@ -25,6 +25,7 @@ module JekyllImgFlow
         {
           "title" => title(data["title"]),
           "cover" => cover(data["cover"]),
+          "gps" => gps(data["gps"]),
           "intro_html" => body.strip.empty? ? "" : convert(site, body)
         }
       rescue Psych::SyntaxError, SystemCallError, EncodingError => e
@@ -47,6 +48,11 @@ module JekyllImgFlow
         return unless value.is_a?(String) && !value.strip.empty?
 
         value.strip[0, MAX_TITLE]
+      end
+
+      # Only `false` suppresses location features; anything else means default.
+      def gps(value)
+        false if value == false
       end
 
       # Only a plain relative path inside the folder is accepted.

@@ -1,0 +1,16 @@
+---
+layout: default
+title_heading: false
+---
+{% include imgflow_gallery_style.html %}
+<div class="imgflow-gallery imgflow-gallery-map">
+  {% include imgflow_gallery_breadcrumb.html %}
+  <h1>{{ page.title | escape }}</h1>
+  {% comment %}
+  The shipped layout assumes the default map path (map.geojson at the gallery root).
+  Override this layout in your site when you change gallery.url or gallery.map.path.
+  {% endcomment %}
+  {% leaflet_map { "center": { "lat": 0, "lon": 0 }, "zoom": 2 } %}
+  {% leaflet_geojson "/gallery/map.geojson" %}
+  {% endleaflet_map %}
+</div>

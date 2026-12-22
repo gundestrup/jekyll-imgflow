@@ -1,5 +1,6 @@
 ---
 layout: default
+title_heading: false
 ---
 {% include imgflow_gallery_style.html %}
 {% assign big_url = page.photo | gallery_image: 'big' | relative_url %}
@@ -21,6 +22,11 @@ layout: default
     </figure>
     <aside class="imgflow-photo-side">
       {% include imgflow_gallery_download.html %}
+      {% if page.photo.date %}
+      <p class="imgflow-gallery-taken">Taken: {% if page.photo.date.month_url %}{{ page.photo.date.day }} <a href="{{ page.photo.date.month_url | relative_url }}">{{ page.photo.date.month_title | escape }}</a> <a href="{{ page.photo.date.year_url | relative_url }}">{{ page.photo.date.year }}</a>{% else %}{{ page.photo.date.text | escape }}{% endif %}</p>
+      {% endif %}
+      {% include imgflow_gallery_place.html %}
+      {% include imgflow_gallery_gps.html %}
       {% include imgflow_gallery_exif.html %}
       {% include imgflow_gallery_photo_extra.html %}
     </aside>

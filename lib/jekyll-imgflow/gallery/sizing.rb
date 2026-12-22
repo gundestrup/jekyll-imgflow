@@ -8,14 +8,9 @@ module JekyllImgFlow
     # so the generator and the image filter always agree and templates can emit
     # width/height attributes.
     #
-    # `view` and `big` fit within a size x size box (never enlarged): the longer
-    # side becomes `size`. `thumb` is a square cropped from the centre, capped at
-    # the shorter side of the original.
+    # Every variant keeps the photo's ratio and fits within a size x size box
+    # (never enlarged): the longer side becomes `size`.
     module Sizing
-      THUMB = "thumb"
-      # EXIF orientations 5-8 store the image rotated by 90 degrees.
-      ROTATED = (5..8)
-
       module_function
 
       # @param path [String] absolute path of the original
@@ -25,24 +20,15 @@ module JekyllImgFlow
         width, height = dimensions(path)
         return unless width && height
 
-        sizes.each_with_object({}) do |(role, size), result|
-          result[role] = role == THUMB ? square(size, width, height) : fit(size, width, height)
-        end
+        sizes.transform_values { |size| fit(size, width, height) }
       end
 
+      # FastImage already applies EXIF orientation for JPEG and TIFF, so the size
+      # is the one of the upright photo. Do not swap it again.
       def dimensions(path)
-        image = FastImage.new(path)
-        width, height = image.size
-        return unless width && height
-
-        ROTATED.cover?(image.orientation.to_i) ? [height, width] : [width, height]
+        FastImage.new(path).size
       rescue FastImage::FastImageException, SystemCallError
         nil
-      end
-
-      def square(size, width, height)
-        side = [size, width, height].min
-        { "width" => side, "height" => side }
       end
 
       def fit(size, width, height)

@@ -232,7 +232,11 @@ RSpec.describe "Jekyll::ImgflowTag Unit", :unit do
 
   describe "#process_operations with nil page" do
     let(:config) { JekyllImgFlow::Config.new(site) }
-    let(:manifest) { double("manifest") }
+    let(:manifest) do
+      double("manifest").tap do |manifest_double|
+        allow(manifest_double).to receive(:file_digest_for).and_return("test-file-digest")
+      end
+    end
     let(:path_resolver) { JekyllImgFlow::PathResolver.new(config) }
     let(:filename_generator) { JekyllImgFlow::FilenameGenerator.new }
     let(:provider) { double("provider") }
@@ -278,7 +282,11 @@ RSpec.describe "Jekyll::ImgflowTag Unit", :unit do
 
   describe "#process_operations with no operations" do
     let(:config) { JekyllImgFlow::Config.new(site) }
-    let(:manifest) { double("manifest") }
+    let(:manifest) do
+      double("manifest").tap do |manifest_double|
+        allow(manifest_double).to receive(:file_digest_for).and_return("test-file-digest")
+      end
+    end
     let(:path_resolver) { JekyllImgFlow::PathResolver.new(config) }
     let(:filename_generator) { JekyllImgFlow::FilenameGenerator.new }
     let(:provider) { double("provider") }
@@ -320,7 +328,11 @@ RSpec.describe "Jekyll::ImgflowTag Unit", :unit do
 
   describe "#process_operations version exists in manifest" do
     let(:config) { JekyllImgFlow::Config.new(site) }
-    let(:manifest) { double("manifest") }
+    let(:manifest) do
+      double("manifest").tap do |manifest_double|
+        allow(manifest_double).to receive(:file_digest_for).and_return("test-file-digest")
+      end
+    end
     let(:path_resolver) { JekyllImgFlow::PathResolver.new(config) }
     let(:filename_generator) { JekyllImgFlow::FilenameGenerator.new }
     let(:provider) { double("provider") }
@@ -394,7 +406,11 @@ RSpec.describe "Jekyll::ImgflowTag Unit", :unit do
 
   describe "#process_operations relative path conversion" do
     let(:config) { JekyllImgFlow::Config.new(site) }
-    let(:manifest) { double("manifest") }
+    let(:manifest) do
+      double("manifest").tap do |manifest_double|
+        allow(manifest_double).to receive(:file_digest_for).and_return("test-file-digest")
+      end
+    end
     let(:path_resolver) { JekyllImgFlow::PathResolver.new(config) }
     let(:filename_generator) { JekyllImgFlow::FilenameGenerator.new }
     let(:provider) { double("provider") }
@@ -640,11 +656,34 @@ RSpec.describe "Jekyll::ImgflowTag Unit", :unit do
         "/tmp/output-1680-jpg.img"
       )
     end
+
+    it "returns no results when the image type cannot be read" do
+      allow(FastImage).to receive(:size).and_raise(FastImage::UnknownImageType, "unknown")
+
+      results = tag.send(:process_modal_variants, components, { type: :resize, params: { width: 200 } },
+                         { html_attributes: {} }, "test.jpg", "/tmp/test.jpg", "/page")
+
+      expect(results).to eq([])
+    end
+  end
+
+  describe "#relative_result_path" do
+    it "makes paths under the destination, source or root relative" do
+      site_double = double("site", dest: "/tmp/site/_site", source: "/tmp/site")
+
+      expect(tag.send(:relative_result_path, "/tmp/site/_site/a/b.webp", site_double)).to eq("a/b.webp")
+      expect(tag.send(:relative_result_path, "/tmp/site/assets/a.webp", site_double)).to eq("assets/a.webp")
+      expect(tag.send(:relative_result_path, "/other/a.webp", site_double)).to eq("other/a.webp")
+    end
   end
 
   describe "#process_variant format preservation for default versions" do
     let(:config) { JekyllImgFlow::Config.new(site) }
-    let(:manifest) { double("manifest") }
+    let(:manifest) do
+      double("manifest").tap do |manifest_double|
+        allow(manifest_double).to receive(:file_digest_for).and_return("test-file-digest")
+      end
+    end
     let(:path_resolver) { JekyllImgFlow::PathResolver.new(config) }
     let(:filename_generator) { JekyllImgFlow::FilenameGenerator.new }
     let(:components) do

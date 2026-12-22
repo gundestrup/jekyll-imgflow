@@ -61,6 +61,15 @@ RSpec.describe JekyllImgFlow::Gallery::Sidecar, :unit do
     expect(described_class.read(dir, site)["title"]).to be_nil
   end
 
+  it "reads gps: false as the location suppression flag and ignores other values" do
+    write("---\ngps: false\n---\n")
+    expect(described_class.read(dir, site)["gps"]).to be(false)
+    write("---\ngps: true\n---\n")
+    expect(described_class.read(dir, site)["gps"]).to be_nil
+    write("---\ntitle: T\n---\n")
+    expect(described_class.read(dir, site)["gps"]).to be_nil
+  end
+
   it "ignores oversized sidecars" do
     write("x" * (described_class::MAX_BYTES + 1))
     expect(Jekyll.logger).to receive(:warn).with("ImgFlow:", /larger than/)

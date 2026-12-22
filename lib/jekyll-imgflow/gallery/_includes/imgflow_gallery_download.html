@@ -6,6 +6,9 @@
     {% assign roles = "thumb,view,big" | split: "," %}
     {% for role in roles %}
     {% assign variant = page.photo.variants[role] %}
+    {% comment %}A small original gives sizes that are the same picture: list it once.{% endcomment %}
+    {% if role == "thumb" %}{% assign larger = page.photo.variants.view %}{% else %}{% assign larger = page.photo.variants.big %}{% endif %}
+    {% if role != "big" and larger.width == variant.width and larger.height == variant.height %}{% continue %}{% endif %}
     {% if variant.width > variant.height %}{% assign longest = variant.width %}{% else %}{% assign longest = variant.height %}{% endif %}
     <li><a href="{{ page.photo | gallery_image: role | relative_url }}" download title="Download {{ variant.width }}&times;{{ variant.height }}">{{ longest }}px</a></li>
     {% endfor %}

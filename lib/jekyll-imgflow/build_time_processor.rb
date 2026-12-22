@@ -116,7 +116,6 @@ module JekyllImgFlow
       # authoritative; in on-demand mode a configured size/format change does
       # not prove a variant is unused.
       @manifest.cleanup_obsolete_defaults(expected_default_operations) if pregenerate_enabled?
-      @manifest.reset_page_usage unless incremental_build?
     end
 
     def queue_default_tasks(original_paths)
@@ -127,7 +126,7 @@ module JekyllImgFlow
     end
 
     def queue_tasks_for(path, original_name)
-      file_digest = @filename_generator.file_digest(path)
+      file_digest = @manifest.file_digest_for(original_name, path)
       unless needs_processing?(original_name, path, file_digest)
         expected_default_operations.length.times { @operation_processor.stats.record_cache_hit }
         Jekyll.logger.debug "⏭️  Skipping #{original_name} - already up-to-date"
@@ -177,7 +176,7 @@ module JekyllImgFlow
       original_name = File.basename(original_name) if original_name == path
       return true unless File.file?(path)
 
-      file_digest ||= @filename_generator.file_digest(path)
+      file_digest ||= @manifest.file_digest_for(original_name, path)
       default_versions = @manifest.get_versions(original_name)["default"] || []
       current_provider = @registry.current_provider&.class&.provider_name || "unknown"
 
@@ -206,10 +205,6 @@ module JekyllImgFlow
         version["file_digest"]
       end
       digests.any? && digests.any? { |digest| digest != file_digest }
-    end
-
-    def incremental_build?
-      @site.is_a?(Jekyll::Site) && @site.incremental?
     end
 
     def current_default_version?(version, current_provider, file_digest)

@@ -1,12 +1,17 @@
 # frozen_string_literal: true
 
+require_relative "render_cache"
+require_relative "gallery/settings_options"
 require_relative "gallery/settings"
 require_relative "gallery/slug"
 require_relative "gallery/sidecar"
 require_relative "gallery/sizing"
+require_relative "gallery/gps"
 require_relative "gallery/exif"
+require_relative "gallery/location"
 require_relative "gallery/tree"
 require_relative "gallery/engine"
+require_relative "gallery/prewarm"
 require_relative "gallery/filter"
 require_relative "gallery/search_integration"
 require_relative "gallery/layouts"

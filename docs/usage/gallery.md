@@ -14,8 +14,10 @@ live under `imgflow.gallery`. It is **off by default**.
 - A **local image tool**: sharp, libvips or ImageMagick. The gallery uses the same
   provider as the rest of the site, and the HTTP providers (imgproxy, Weserv, Flyimg)
   do not work for it: they fetch originals from your site's URL, and gallery originals
-  are never published. See [Providers](../providers.md).
-- Optional: `exiftool`, only for camera information (`exif: true`).
+  are never published. libvips older than 8.15 also drops the colour profile. See
+  [Providers](../providers.md).
+- Optional: `exiftool`, only for camera information, date pages, GPS links and
+  offline place names (`exif`/`dates`/`gps`/`location`).
 - The usual viewport tag in your site's base layout, or phones show the desktop layout:
   `<meta name="viewport" content="width=device-width, initial-scale=1">`
 
@@ -40,6 +42,10 @@ assets/images/originals_gallery/
 │       ├── IMG_2.jpg
 │       └── IMG_10.jpg
 ```
+
+Generated images are rotated upright according to their EXIF orientation and carry no
+EXIF metadata, so GPS positions are not published. ImageMagick and libvips 8.15+
+keep the colour profile.
 
 The gallery is served at `/gallery/`. Add a link to it from your own
 navigation; no menu is generated.
@@ -76,15 +82,23 @@ imgflow:
     sizes: { thumb: 120, view: 512, big: 2000 }
     quality: 85                                # or { thumb: 60, view: 75, big: 80 }
     format: avif                               # avif | webp | jpg | png
-    sitemap: false                             # true = leave generated pages in jekyll-sitemap
+    sitemap: false                             # true = allow generated pages in jekyll-sitemap
     exif: false                                # true = show camera information (needs exiftool)
+    search: true                               # false = keep the gallery out of the site search
     roll: 5                                    # film roll frames visible on each side of the photo; 0 = no roll
+    jobs: 4                                    # images generated at once; default: half the CPU cores
+    gps: { enabled: false, links: [openstreetmap, google], precision: 3 }
+    location: { enabled: false, level: country, max_distance_km: 50 }
+    dates: { enabled: false, path: dates }
+    places: { enabled: false, path: places }
+    map: { enabled: false, path: map }
 ```
 
-- **Sizes.** `thumb` is a square cropped from the centre of the photo (never
-  larger than the photo's shorter side). `view` and `big` fit the photo within a
-  *size × size* box and are never enlarged. Sizes must satisfy
-  `thumb <= view <= big`.
+- **Sizes.** Every size keeps the photo's ratio and fits the photo within a *size ×
+  size* box; photos are never enlarged. Tiles and the film roll show the whole photo
+  inside a square frame. For sharper tiles on high-density screens, raise `thumb` (for
+  example to 240). Sizes must satisfy `thumb <= view <= big`. For a small original two
+  sizes can be the same picture; it is then offered for download once.
 - **Quality.** A number, or a map per size. Without it the gallery uses the
   main `imgflow.quality`.
 - **Everything else is inherited** from the main `imgflow` settings: the image
@@ -96,10 +110,38 @@ imgflow:
   shrinking at 3.5 rem, so fewer are visible. `0` turns the roll off.
 - **Exif.** Off by default. When `true`, photo pages list camera, lens, focal length,
   aperture, shutter, ISO and the date taken, read with the `exiftool` command line tool
-  (`brew install exiftool`). Only those fields are read: GPS and every other tag never
-  reach a page, and the original files are not modified. If `exiftool` is missing the
-  build warns and the pages simply show no camera information. One `exiftool` process
-  reads all photos.
+  (`brew install exiftool`). The camera panel uses only those whitelisted fields;
+  coordinates are read only for the opt-in GPS/location/map features and are never
+  shown by the camera panel. The original files are not modified. If `exiftool` is
+  missing the build warns and the pages simply show no camera information. One
+  `exiftool` process reads all new and changed photos; the extracted data (camera
+  fields, date taken, keywords, and — when enabled — GPS and place names) is kept in
+  the persistent manifest (`.cache/imgflow/imgflow-manifest.json`), so it survives
+  builds and is only re-read when a photo changes or a feature is switched on.
+- **Jobs.** Before rendering, missing images are generated this many at a time. The
+  tools use several threads themselves, so more than half the CPU cores rarely helps.
+  `1` generates each image only when a page asks for it. With custom layouts that
+  leave a size out, images of that size are still generated into the cache, but never
+  published.
+- **GPS.** Off by default. When `enabled`, the photo page shows one plain link per
+  provider in `links` (`openstreetmap`, `google`); coordinates are rounded to
+  `precision` decimals (`null` = full precision). GPS is never added to the search
+  text.
+- **Location.** Off by default. When `enabled`, a place name is derived from the
+  photographer's own `Country`/`State`/`City` tags first, else from exiftool's
+  offline geolocation (`-api geolocation`), dropping a match further away than
+  `max_distance_km`. `level` (`country` | `region` | `city`) bounds what is
+  published. Requires `exif: true`.
+- **Dates.** Off by default. When `enabled`, year and month pages are built under
+  `dates.path` from the date taken. Needs `exiftool`.
+- **Places.** Off by default. When `enabled`, place pages are built under
+  `places.path` (countries, then regions/cities per `location.level`). Requires
+  `location.enabled`.
+- **Map.** Off by default. When `enabled`, a `<map.path>.geojson` file is written
+  under the gallery URL and a map page is generated when `jekyll-leaflet` is loaded
+  (otherwise the build warns and skips the page). Requires `gps.enabled`.
+- A folder sidecar `gps: false` suppresses GPS links, place names and map points
+  for the photos in that folder tree.
 - **Directories** must be inside the site and must not nest with each other or
   with `imgflow.originals`, `imgflow.output` or `imgflow.cache_dir`.
 - The `gallery` block cannot be taken from `shared_images_configs`.
@@ -137,11 +179,14 @@ in your site; it always wins:
 | --- | --- |
 | `_layouts/imgflow_gallery_folder.html` | Folder pages |
 | `_layouts/imgflow_gallery_photo.html` | Photo pages |
+| `_layouts/imgflow_gallery_map.html` | Map page (needs jekyll-leaflet) |
 | `_includes/imgflow_gallery_style.html` | The inline CSS |
 | `_includes/imgflow_gallery_breadcrumb.html` | Breadcrumb |
 | `_includes/imgflow_gallery_tile.html` | One photo tile |
 | `_includes/imgflow_gallery_download.html` | Download icon and size links |
 | `_includes/imgflow_gallery_exif.html` | Camera information list |
+| `_includes/imgflow_gallery_place.html` | Place name (linked to the places pages) |
+| `_includes/imgflow_gallery_gps.html` | Map links |
 | `_includes/imgflow_gallery_roll.html` | Film roll |
 | `_includes/imgflow_gallery_search.html` | Empty hook, see [Search](#search) |
 | `_includes/imgflow_gallery_photo_extra.html` | Empty hook below the photo |
@@ -169,8 +214,8 @@ edges, the cover photo on the front) and photos sit in a black frame with soft r
 corners. Re-colour it from your own CSS through the variables on `.imgflow-gallery`
 (`--imgflow-bg`, `--imgflow-text`, `--imgflow-muted`, `--imgflow-soft`,
 `--imgflow-line`, `--imgflow-bar`, `--imgflow-bar-text`, `--imgflow-accent`), or
-override the include. The book cover is portrait and the thumbnail is square, so the
-cover photo is cropped from the centre.
+override the include. A book cover uses the `view` size of the folder's cover photo,
+cropped from the centre to fill the book.
 
 The photo page puts the image on the left and a column on the right (below it on a
 narrow screen). The film roll is a dark strip with sprocket holes: a horizontally
@@ -189,9 +234,14 @@ Folder pages (`gallery_kind: folder`) have `title`, `breadcrumbs` (a list of
 Photo pages are documents of the gallery collection (`gallery_kind: photo`) with
 `title`, `date` (the file's modification time), `categories` (the folder names),
 `photo`, `breadcrumbs`, `roll`, `roll_side`, `previous_photo`, `next_photo` (same folder
-only) and `icon_url` (the thumbnail). `photo` has `name`, `path`, `url`, `variants`
-(`thumb`, `view`, `big` with `width` and `height`) and, with `exif: true`, `exif`: a
-list of `label`/`value` pairs. `roll` is the part of the folder around the current photo,
+only) and `icon_url` (the thumbnail). With metadata enabled the document also carries
+`tags` (keywords, camera, lens, year, and the place names) and `places` (links to the
+places pages). `photo` has `name`, `path`, `url`, `variants` (`thumb`, `view`, `big`
+with `width` and `height`), and when enabled `exif` (a list of `label`/`value` pairs),
+`date` (`text`, `day`, `month`, `month_title`, `year`, and `month_url`/`year_url` when
+date pages exist), `gps` (`lat`, `lon`, `links`) and `place` (`country`,
+`country_code`, `region`, `city` limited to `location.level`, and `text` like
+"Kyoto, Japan"). `roll` is the part of the folder around the current photo,
 in order and in the same shape as `photo` (up to twice `roll_side` on each side, the
 current photo included; empty when the roll is off); `roll_side` is the `roll` setting.
 
@@ -200,7 +250,9 @@ current photo included; empty when the roll is off); `roll_side` is the `roll` s
 shadow front matter keys.
 
 Every generated page has `gallery: true` and, unless `sitemap: true`,
-`sitemap: false`. Photo documents use `render_with_liquid: false`, so file
+`sitemap: false`. It also sets `hide_hero: true` (the bulma-clean-theme opt-out),
+and the shipped layouts set `title_heading: false` (jekyll-theme-flow), so a
+theme does not render a second page title above the gallery's own heading. Photo documents use `render_with_liquid: false`, so file
 names are never evaluated as Liquid.
 
 ## Modal and navigation
@@ -212,28 +264,151 @@ open (`#big`). On the photo page itself the arrow keys move between photos too.
 
 ## Search
 
-Photos are documents in the `gallery` collection, so they can be indexed by
-[jekyll-client-search](https://github.com/gundestrup/jekyll-client-search) like
-posts:
+With [jekyll-client-search](https://github.com/gundestrup/jekyll-client-search)
+in the site, the gallery is searchable without any configuration: posts stay
+searched, pictures and albums are added, and each result is labelled
+**Picture**, **Album**, **Article** or **Page** (the labels come from
+jekyll-client-search, newer than 0.5.3; rename them with its `type_labels`).
+
+ImgFlow does this while the configuration is read, when the plugin is listed in
+`plugins`, loaded from the Gemfile or configured with `client_search`:
+
+- the gallery collection is added to `client_search.collections`;
+- the thumbnail becomes the result's icon (`icon_url` in `passthrough_fields`
+  and as `icon_field`);
+- albums are indexed even without `include_pages`, with their cover;
+- pictures and gallery pages are kept out of related articles
+  (`search_related: false`), so they are neither compared nor embedded for them.
+
+A picture is found by its file name, its folder names and, with `exif: true`,
+camera, lens, year, keywords and place names. An album is found by its title:
+the folder name, or `title:` in the folder's `_index.md`. Search matches the
+start of a word, so give a folder such as `summer2008` the title "Summer 2008"
+to find it by either word.
+
+Opt out with:
 
 ```yaml
-client_search:
-  collections: [posts, gallery]
+imgflow:
+  gallery:
+    search: false
 ```
 
-Each photo carries `title`, `categories` (its folder path), an `excerpt` and
-the thumbnail as `icon_url`; ImgFlow adds `icon_url` to the plugin's
-`passthrough_fields` automatically. To show the search form on gallery pages,
+With an older jekyll-client-search and related articles on, ImgFlow leaves the
+gallery out and says so, because every picture would be compared with every
+document. The semantic search engine embeds every picture for its own search.
+
+To show the search form on gallery pages,
 override `_includes/imgflow_gallery_search.html` and put the plugin's tag there.
 ImgFlow has no dependency on the plugin and ships no search code.
+
+## GPS links
+
+With `gps.enabled: true` the photo page shows plain outbound links to
+OpenStreetMap and/or Google Maps (`links`), rounded to `precision` decimals. No
+embed, no API key and no request to a map provider until the visitor clicks; the
+links carry `rel="noopener noreferrer"`. Coordinates are never part of the search
+text. Publishing coordinates often reveals a home address — keep the switch off
+unless you want them public.
+
+## Location tags
+
+With `location.enabled: true` (requires `exif: true`) a photo's place is derived
+offline — the photographer's `Country`/`State`/`City` tags first, else exiftool's
+offline geolocation, dropping a match further away than `max_distance_km`. Only
+names are published, bounded by `level` (`country` by default); the photo page
+shows "Kyoto, Japan" and the names become search tags. A folder sidecar
+`gps: false` hides location data for that folder tree.
+
+## Date pages
+
+With `dates.enabled: true` the generator builds `/gallery/dates/` (years),
+`/gallery/dates/2024/` (months as tiles plus the year's photos) and
+`/gallery/dates/2024/06/` from the date taken (sorted by date, then name; photos
+without a date are left out). The pages reuse the folder layout; the photo page
+links "Taken: 14 June 2024" to the year and month pages.
+
+## Places pages
+
+With `places.enabled: true` (requires `location.enabled`) the generator builds
+`/gallery/places/` (countries), `/gallery/places/japan/` (its photos and, when
+`location.level` is finer, region tiles) and so on down to cities. The photo page
+links the place names to these pages.
+
+## Map page
+
+With `map.enabled: true` (requires `gps.enabled`) the generator writes
+`/gallery/map.geojson` (a FeatureCollection with one point per geotagged photo;
+`popupContent` is HTML-escaped, `href` links the photo page) and — when
+[jekyll-leaflet](https://github.com/davidjvitale/jekyll-leaflet) is loaded — the
+map page at `/gallery/map/` using the `{% leaflet_geojson %}` tag. Without the
+plugin the build warns and skips the page. jekyll-leaflet 0.2.1 loads Leaflet
+1.6.0 and esri-leaflet from unpkg in the visitor's browser and uses the
+OpenStreetMap Mapnik tiles by default, so a map page is a third-party-request
+and privacy choice as well as a build choice. The shipped layout assumes
+`/gallery/map.geojson`; override `_layouts/imgflow_gallery_map.html` when you
+change `url` or `map.path`.
+
+## Tags, excerpt and search
+
+With `exif: true` the photo document gets `tags` (keywords, camera, lens, year,
+and the place names when location tags are enabled), a richer `excerpt`
+("Japan / Kyoto · 14 June 2024 · Canon EOS R5") and searchable `content`
+including camera, lens and keywords — never GPS.
+
+## site.data
+
+The gallery root's content is exposed read-only as
+`site.data["imgflow_gallery"]`: `title`, `url`, `folders` (each with `title`,
+`url`, `count`, `cover`) and `photos` (the same summary shape as the folder
+page). Photos are also available as `site.gallery`.
+
+## Metadata cache
+
+Extracted metadata (camera fields, date taken, keywords, GPS and place names) is
+stored in the persistent manifest entry of each original
+(`.cache/imgflow/imgflow-manifest.json`), keyed by the file's mtime, size and the
+requested field list. One `exiftool` process reads only new and changed photos;
+unchanged photos are never re-read. `rake imgflow:clean` removes the manifest and
+the next build reads the metadata again.
+
+## Build caching
+
+Every rendered page is fingerprinted (its data and content plus the site
+configuration, the template and plugin sources and the navigation index) and the
+fingerprints are kept in the manifest. A page whose whole render input is
+unchanged is skipped and the file already in the destination is kept — its
+images are published from the manifest's page usage, and its tags do not run.
+Nothing environment-specific reaches rendering, so **development and production
+share the cache**: a production build after a development build rebuilds only
+what actually changed (images and metadata are never re-compressed either —
+they are keyed by content and stat).
+
+Concretely, adding one photo re-renders about six pages: its own page, the
+folder and ancestor folder pages (counts and tiles), and the neighbouring photo
+pages in the same folder (film roll and previous/next). Deleting or moving a
+photo also removes its manifest entry and generated files right away. Editing a
+post title or date re-renders everything (the navigation of every page shows
+it), while a body-only edit rebuilds just that post. A template or
+configuration change rebuilds everything. **Nothing rebuilds just because time
+passes**: a page whose own content renders `site.time` (jekyll-feed's
+`feed.xml` `<updated>`) re-renders on each build, and the templates'
+future-post filter (`d.date <= site.time`) invalidates exactly when a
+future-dated post crosses its date (the future-post list is part of the
+fingerprint).
+
+## Ejecting the templates
+
+`rake imgflow:install_gallery_templates` copies the gallery layouts and includes
+into your site's `_layouts/` and `_includes/`; existing copies are kept unless you
+pass `overwrite=true` (`rake 'imgflow:install_gallery_templates[true]'`).
 
 ## Cleaning
 
 Generated gallery files are cache: `rake imgflow:clean` removes
 `imgflow.gallery.output` together with the main output and cache directory, and
-they are regenerated on the next build. Deleting a photo removes its pages
-immediately; its old generated files stay in the output directory (unpublished)
-until you clean.
+they are regenerated on the next build. Deleting or moving a photo removes its
+pages, its manifest entry and its generated files on the next build.
 
 ## Limits
 
@@ -241,11 +416,22 @@ until you clean.
   is no pagination. Very large folders (thousands of photos) make that page heavy; split
   them into sub-folders.
 - The first build generates three variants per photo, which takes time for large
-  collections: with the sharp command line tool, 200 photos took more than ten minutes.
-  Later builds reuse the cache.
-- With `exif: true` the camera information is read again on every build.
-- EXIF orientation: the view and big sizes use the orientation-corrected
-  dimensions, but rotating the pixels is up to the image provider. Check your
-  provider with a portrait phone photo.
-- GPS links, date pages, places and a map are planned
-  but not part of this release; see `README.todo.gallery.md`.
+  collections: minutes to hours, depending on the tool. For AVIF, ImageMagick was
+  several times faster than sharp in our tests; see `backend_priority`. Later builds
+  reuse the cache. Progress is saved every few seconds while images are generated ahead
+  of rendering, so a build that is broken off (interrupted, killed or crashed) continues
+  where it stopped. With `jobs: 1`, images are made while pages render and are saved
+  when the build ends. Changing the image
+  tool is the exception: it deletes the cache and starts over.
+- **Wrong rotation tags.** Photos are shown as their EXIF orientation says, like a
+  browser shows the original. Some older software rotated the pixels and left the tag,
+  which turns such a photo sideways. A camera stores sideways pixels as landscape, so a
+  portrait-shaped file that asks for a quarter turn is suspect. This lists them:
+  `exiftool -r -if '$Orientation# >= 5 and $ImageHeight > $ImageWidth' -p '$Directory/$FileName' assets/images/originals_gallery`.
+  Look before changing anything, then add `-Orientation#=1` to reset the tag.
+- A rotated WebP original gets `width`/`height` attributes that ignore the rotation.
+- The shipped map layout assumes `/gallery/map.geojson`; override
+  `_layouts/imgflow_gallery_map.html` when you change `gallery.url` or `map.path`.
+- Selecting photos inside a map area, per-folder maps, keyword/camera pages,
+  hidden folders, per-photo captions and HEIC input are deferred; see
+  `README.todo.gallery.md`.

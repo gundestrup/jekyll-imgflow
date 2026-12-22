@@ -2,12 +2,18 @@
 
 require "open3"
 require "fileutils"
+require "securerandom"
+require "tmpdir"
 require_relative "base_provider"
 
 module JekyllImgFlow
   module Providers
     # Libvips provider implementation using the standardized tag interface
     class Libvips < CliBase
+      class << self
+        attr_accessor :metadata_option
+      end
+
       def available?
         cli_available?("vips")
       end
@@ -24,9 +30,47 @@ module JekyllImgFlow
       # Each sub-array is passed directly to Open3.capture3 (no shell).
       # Returns Array[Array[String]].
       def build_vips_commands(input_path, output_path)
+        drop_metadata(upright_commands(input_path, output_path), output_path)
+      end
+
+      # `vips thumbnail` rotates by EXIF orientation itself, the other operations do
+      # not: a rotated original is turned upright first for anything but a resize.
+      def upright_commands(input_path, output_path)
         flags = operation_flags
-        operation_builder = select_operation_builder(flags)
-        operation_builder.call(input_path, output_path)
+        builder = select_operation_builder(flags)
+        resize_only = flags[:resize] && flags.values.count(true) == 1
+        return builder.call(input_path, output_path) if resize_only || !rotated?(input_path)
+
+        upright = File.join(Dir.tmpdir, "imgflow-upright-#{SecureRandom.hex(8)}.v")
+        [["vips", "autorot", input_path, upright], *builder.call(upright, output_path), [:cleanup, upright]]
+      end
+
+      # Every final output drops EXIF, GPS and XMP, as sharp does.
+      def drop_metadata(commands, output_path)
+        stem = "#{output_path.delete_suffix(File.extname(output_path))}."
+        commands.map do |command|
+          next command if command.first == :cleanup
+
+          command.map { |arg| output_spec?(arg, output_path, stem) ? without_metadata(arg) : arg }
+        end
+      end
+
+      def output_spec?(arg, output_path, stem)
+        arg == output_path || (arg.start_with?(stem) && arg.end_with?("]"))
+      end
+
+      def without_metadata(spec)
+        option = metadata_save_option
+        spec.end_with?("]") ? "#{spec.chomp(']')},#{option}]" : "#{spec}[#{option}]"
+      end
+
+      # keep=icc (keeps the colour profile) needs libvips 8.15; older versions
+      # only know strip.
+      def metadata_save_option
+        self.class.metadata_option ||= begin
+          version = Open3.capture3("vips", "--version").first[/\d+\.\d+/] || "0"
+          Gem::Version.new(version) >= Gem::Version.new("8.15") ? "keep=icc" : "strip"
+        end
       end
 
       def select_operation_builder(flags)
@@ -200,8 +244,9 @@ module JekyllImgFlow
           ["vips", "thumbnail", input_path, format_spec,
            width.to_s, "--height=#{height}", "--crop=attention"]
         else
-          # Only width: thumbnail maintains aspect ratio
-          ["vips", "thumbnail", input_path, format_spec, width.to_s]
+          # Only width: thumbnail maintains aspect ratio. It reads a lone number as
+          # a bounding box, so lift the height limit or portraits come out narrow.
+          ["vips", "thumbnail", input_path, format_spec, width.to_s, "--height=10000000"]
         end
       end
 

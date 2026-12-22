@@ -74,6 +74,24 @@ RSpec.describe "Gallery integration points", :unit do
   end
 
   describe JekyllImgFlow::Tasks do
+    it "copies the gallery templates and never overwrites a modified copy without overwrite" do
+      Dir.mktmpdir do |dir|
+        Dir.chdir(dir) do
+          summary = described_class.install_gallery_templates
+          expect(summary[:installed]).to include("_layouts/imgflow_gallery_folder.html",
+                                                 "_layouts/imgflow_gallery_map.html",
+                                                 "_includes/imgflow_gallery_gps.html")
+          File.write("_layouts/imgflow_gallery_folder.html", "custom")
+          again = described_class.install_gallery_templates
+          expect(again[:skipped]).to include("_layouts/imgflow_gallery_folder.html")
+          expect(File.read("_layouts/imgflow_gallery_folder.html")).to eq("custom")
+          forced = described_class.install_gallery_templates(overwrite: true)
+          expect(forced[:installed]).to include("_layouts/imgflow_gallery_folder.html")
+          expect(File.read("_layouts/imgflow_gallery_folder.html")).not_to eq("custom")
+        end
+      end
+    end
+
     it "also cleans the gallery output directory when the gallery is configured" do
       Dir.mktmpdir do |dir|
         File.write(File.join(dir, "_config.yml"), "imgflow:\n  gallery:\n    enabled: true\n")
@@ -90,6 +108,28 @@ RSpec.describe "Gallery integration points", :unit do
       html = described_class.inject('<body><a href="x.avif" data-imgflow-modal></a></body>')
       expect(html).to include("data-imgflow-prev", "data-imgflow-next", "ArrowLeft", "ArrowRight",
                               "#big", "data-imgflow-autoopen", "imgflow-modal-nav")
+    end
+  end
+
+  describe JekyllImgFlow::Gallery::Engine do
+    it "warns and skips when no image provider is available" do
+      Dir.mktmpdir do |dir|
+        originals = File.join(dir, "assets/images/originals_gallery")
+        FileUtils.mkdir_p(originals)
+        FileUtils.cp(File.expand_path("../fixtures/originals/artificial-small.jpg", __dir__),
+                     File.join(originals, "photo.jpg"))
+        site = Jekyll::Site.new(Jekyll.configuration(
+                                  "source" => dir, "destination" => File.join(dir, "_site"),
+                                  "quiet" => true,
+                                  "imgflow" => { "gallery" => { "enabled" => true } }
+                                ))
+        components = described_class.components_for(site)
+        components[:provider] = nil
+        engine = described_class.new(site, components)
+
+        expect(Jekyll.logger).to receive(:warn).with("ImgFlow:", /No image provider available/)
+        expect(engine.variant_url("photo.jpg", "thumb", 120, "page")).to be_nil
+      end
     end
   end
 end

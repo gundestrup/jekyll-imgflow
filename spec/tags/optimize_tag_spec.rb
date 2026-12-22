@@ -269,4 +269,15 @@ RSpec.describe JekyllImgFlow::Tags::OptimizeTag, :unit do
       expect(result).to eq(config_qualities["default"]) # default from config
     end
   end
+
+  describe "#translate_optimize_level_to_quality without defaults" do
+    it "raises when a medium level has no quality and no default quality exists" do
+      stub_config = double("config", optimize_qualities: { "medium" => nil }, quality: nil)
+      stub_provider = double("provider", config: stub_config)
+      local_tag = described_class.new(stub_provider)
+
+      expect { local_tag.send(:translate_optimize_level_to_quality, :medium) }
+        .to raise_error(RuntimeError, /No default quality configured/)
+    end
+  end
 end

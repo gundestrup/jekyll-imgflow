@@ -48,7 +48,7 @@ module JekyllImgFlow
       return unless path
 
       FastImage.size(path)
-    rescue FastImage::ImageFetchError, FastImage::UnknownImageType
+    rescue FastImage::FastImageException
       nil
     end
   end

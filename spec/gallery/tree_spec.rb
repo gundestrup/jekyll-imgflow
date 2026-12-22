@@ -118,11 +118,35 @@ RSpec.describe JekyllImgFlow::Gallery::Tree, :unit do
     end
   end
 
+  it "marks a folder and its photos gps-hidden from a sidecar gps: false, inherited by sub-folders" do
+    touch("Japan/Kyoto/a.jpg")
+    touch("Japan/_index.md", "---\ngps: false\n---\n")
+    touch("Elsewhere/b.jpg")
+    tree = build
+
+    japan = tree.folders.find { |folder| folder.name == "Japan" }
+    kyoto = japan.folders.first
+    expect(japan.gps_hidden?).to be true
+    expect(kyoto.gps_hidden?).to be true
+    expect(kyoto.photos.first.gps_hidden?).to be true
+    expect(tree.gps_hidden?).to be false
+    elsewhere = tree.folders.find { |folder| folder.name == "Elsewhere" }
+    expect(elsewhere.gps_hidden?).to be false
+  end
+
   it "prunes folders that lost all photos" do
     touch("Trip/a.jpg")
     tree = build
     tree.folders.first.photos.clear
     tree.prune!
     expect(tree.folders).to be_empty
+  end
+
+  it "has no cover when neither the folder nor its sub-folders have photos" do
+    root = JekyllImgFlow::Gallery::Folder.new("Root", "", nil)
+    child = JekyllImgFlow::Gallery::Folder.new("Empty", "Empty", root)
+    root.folders << child
+
+    expect(root.cover).to be_nil
   end
 end

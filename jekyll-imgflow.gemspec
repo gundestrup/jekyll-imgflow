@@ -36,7 +36,7 @@ Gem::Specification.new do |s|
 
   s.add_dependency "benchmark", "~> 0.5.0"
   s.add_dependency "fastimage", "~> 2.4.1"
-  s.add_dependency "jekyll", ">= 4.0", "< 5.0"
+  s.add_dependency "jekyll", ">= 4.4.1", "< 5.0"
 
   s.metadata["rubygems_mfa_required"] = "true"
   s.metadata["homepage_uri"] = s.homepage

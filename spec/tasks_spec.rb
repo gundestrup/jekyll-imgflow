@@ -119,6 +119,60 @@ RSpec.describe JekyllImgFlow::Tasks, :unit do
     it "lists presets with their install status without raising" do
       expect { described_class.list_presets }.to output(/built-in presets/).to_stdout
     end
+
+    it "reports not installed, up to date and modified presets" do
+      Dir.mktmpdir do |dir|
+        Dir.chdir(dir) do
+          expect { described_class.list_presets }.to output(/not installed/).to_stdout
+          described_class.install_presets
+          expect { described_class.list_presets }.to output(/up to date/).to_stdout
+          name = described_class.builtin_preset_names.first
+          File.write(File.join(dir, "_data/imgflow/presets/#{name}.yml"), "modified")
+          expect { described_class.list_presets }.to output(/modified or outdated/).to_stdout
+        end
+      end
+    end
+  end
+
+  describe ".cleanable_directories" do
+    it "falls back to the default directories when the site config cannot be read" do
+      allow(Jekyll).to receive(:configuration).and_raise(StandardError, "boom")
+
+      expect(described_class.cleanable_directories)
+        .to eq([JekyllImgFlow::Config::DEFAULT_OUTPUT, JekyllImgFlow::Config::DEFAULT_CACHE_DIR])
+    end
+  end
+
+  describe "rake task bodies" do
+    it "imgflow:presets calls list_presets" do
+      allow(described_class).to receive(:list_presets)
+      task = Rake::Task["imgflow:presets"]
+      task.reenable
+
+      task.invoke
+
+      expect(described_class).to have_received(:list_presets)
+    end
+
+    it "imgflow:install_presets passes overwrite through" do
+      allow(described_class).to receive(:install_presets)
+      task = Rake::Task["imgflow:install_presets"]
+      task.reenable
+
+      task.invoke("true")
+
+      expect(described_class).to have_received(:install_presets).with(overwrite: true)
+    end
+
+    it "imgflow:install_gallery_templates passes overwrite through" do
+      allow(described_class).to receive(:install_gallery_templates)
+      task = Rake::Task["imgflow:install_gallery_templates"]
+      task.reenable
+
+      task.invoke
+
+      expect(described_class).to have_received(:install_gallery_templates).with(overwrite: false)
+    end
   end
 
   describe "rake task registration" do

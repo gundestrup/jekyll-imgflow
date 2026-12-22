@@ -12,8 +12,8 @@ ruby File.read(File.expand_path(".ruby-version", __dir__)).strip
 gemspec
 
 # Pin Jekyll to the 4.4.x line for development/testing.
-# The gemspec declares ">= 4.0" (wide for users); the Gemfile pins tighter
-# for reproducible dev environments. Gemfile.lock records the exact version.
+# The gemspec declares ">= 4.4.1" (the version used by the integration site);
+# the Gemfile pins tighter for reproducible dev environments.
 gem "jekyll", "~> 4.4.1"
 
 group :jekyll_plugins do
@@ -23,6 +23,8 @@ end
 group :development do
   gem "bundler-audit", "~> 0.9.3"
   gem "debug", "~> 1.11.2", require: false
+  gem "exiftool_vendored", "~> 13.59.0"
+  gem "jekyll-leaflet", "= 0.2.1"
   gem "ostruct", "~> 0.6.1"
   gem "parallel", "~> 2.2"
   gem "parallel_tests", "~> 5.9.0"

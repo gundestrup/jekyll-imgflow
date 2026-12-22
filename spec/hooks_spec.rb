@@ -28,7 +28,9 @@ RSpec.describe "JekyllImgFlow Hooks", :unit do
     allow(site).to receive(:respond_to?).with(:config).and_return(true)
 
     # Mock manifest for post_write hook
-    mock_manifest = double("manifest", save: nil, cleanup_orphans: [])
+    mock_manifest = double("manifest", save: nil, cleanup_orphans: [], prune_page_usage: nil,
+                                       store_render_fingerprints: nil, reset_page_usage: nil,
+                                       outputs_used_by: {}, render_fingerprints: {})
     allow(site).to receive(:imgflow_components).and_return({ manifest: mock_manifest })
     allow(site).to receive(:imgflow_components=)
 
@@ -279,6 +281,20 @@ RSpec.describe "JekyllImgFlow Hooks", :unit do
       Jekyll::Hooks.trigger :site, :pre_render, site
 
       expect(Jekyll.logger).to have_received(:info).with("🔌 ImgFlow pre_render hook - creating default versions").at_least(:once)
+      # No matrix work happened, so the hook must not claim versions were
+      # created or the manifest saved (usage-driven generation happens later).
+      expect(Jekyll.logger).to have_received(:info).with(/✅ ImgFlow: image cache check complete/).at_least(:once)
+      expect(Jekyll.logger).not_to have_received(:info).with(/Default versions created and manifest saved/)
+    end
+
+    it "only claims default versions were created when the matrix generated some" do
+      allow(Jekyll).to receive(:env).and_return("development")
+      processor = instance_double(JekyllImgFlow::BuildTimeProcessor,
+                                  process_changed_images: { completed: 3, failed: 0 })
+      allow(JekyllImgFlow::BuildTimeProcessor).to receive(:new).and_return(processor)
+
+      Jekyll::Hooks.trigger :site, :pre_render, site
+
       expect(Jekyll.logger).to have_received(:info).with(/✅ ImgFlow: Default versions created and manifest saved/).at_least(:once)
     end
   end
@@ -405,7 +421,11 @@ RSpec.describe "JekyllImgFlow Hooks", :unit do
     # they were unused in one build would destroy reusable cache entries. Cleanup is
     # manual maintenance via `rake imgflow:clean`.
     let(:site) { create_mock_site }
-    let(:mock_manifest) { double("manifest", save: nil, cleanup_orphans: []) }
+    let(:mock_manifest) do
+      double("manifest", save: nil, cleanup_orphans: [], prune_page_usage: nil,
+                         store_render_fingerprints: nil, reset_page_usage: nil,
+                         outputs_used_by: {}, render_fingerprints: {})
+    end
 
     before do
       allow(site).to receive(:imgflow_components).and_return({ manifest: mock_manifest })
@@ -596,35 +616,30 @@ RSpec.describe "JekyllImgFlow Hooks", :unit do
     end
   end
 
-  describe "incremental force-render shim" do
-    it "forces all pages to re-render when incremental is enabled" do
-      real_site = Jekyll::Site.new(Jekyll.configuration(
-                                     "source" => test_site_dir,
-                                     "destination" => File.join(test_site_dir, "_site"),
-                                     "incremental" => true,
-                                     "imgflow" => TEST_CONFIG["imgflow"]
-                                   ))
-      page = double("page", relative_path: "index.md")
-      real_site.pages << page
-
-      JekyllImgFlow::HooksSetup.force_rerender_when_incremental(real_site)
-
-      forced_path = real_site.in_source_dir("index.md")
-      expect(real_site.regenerator.cache[forced_path]).to be true
+  describe "render cache seeding" do
+    let(:cache_site) do
+      Jekyll::Site.new(Jekyll.configuration(
+                         "source" => test_site_dir,
+                         "destination" => File.join(test_site_dir, "_site"),
+                         "imgflow" => TEST_CONFIG["imgflow"]
+                       ))
     end
 
-    it "does nothing when incremental is disabled" do
-      real_site = Jekyll::Site.new(Jekyll.configuration(
-                                     "source" => test_site_dir,
-                                     "destination" => File.join(test_site_dir, "_site"),
-                                     "imgflow" => TEST_CONFIG["imgflow"]
-                                   ))
-      page = double("page", relative_path: "index.md")
-      real_site.pages << page
+    it "seeds the regenerator so every page renders on the first build" do
+      cache_site.read
+      expect(cache_site.pages).not_to be_empty
+      JekyllImgFlow::HooksSetup.apply_render_cache(cache_site)
 
-      JekyllImgFlow::HooksSetup.force_rerender_when_incremental(real_site)
+      cache_site.pages.each do |page|
+        expect(cache_site.regenerator.cache[cache_site.in_source_dir(page.relative_path)]).to be true
+      end
+    end
 
-      expect(real_site.regenerator.cache).to be_empty
+    it "enables the regenerator so the cache decides in every build, not only incremental" do
+      cache_site.read
+      JekyllImgFlow::HooksSetup.apply_render_cache(cache_site)
+
+      expect(cache_site.regenerator.send(:disabled?)).to be false
     end
   end
 
@@ -689,6 +704,21 @@ RSpec.describe "JekyllImgFlow Hooks", :unit do
         JekyllImgFlow::HooksSetup.fail_on_production_processing_errors(real_site)
       end.not_to raise_error
     end
+
+    it "abbreviates the failure list when more than ten images failed" do
+      allow(Jekyll).to receive(:env).and_return("production")
+      failures = (1..11).map { |index| { page: "/p#{index}", error: "boom" } }
+      real_site = Jekyll::Site.new(Jekyll.configuration(
+                                     "source" => test_site_dir,
+                                     "destination" => File.join(test_site_dir, "_site"),
+                                     "imgflow" => TEST_CONFIG["imgflow"]
+                                   ))
+      real_site.imgflow_components = { processing_failures: failures }
+
+      expect do
+        JekyllImgFlow::HooksSetup.fail_on_production_processing_errors(real_site)
+      end.to raise_error(Jekyll::Errors::FatalException, /11 image\(s\) failed.*\n  …/m)
+    end
   end
 
   describe "broken-link scan for unpublished originals" do
@@ -726,6 +756,30 @@ RSpec.describe "JekyllImgFlow Hooks", :unit do
 
       expect(Jekyll.logger).not_to have_received(:warn).with(/reference unpublished originals/)
     end
+
+    it "abbreviates the offender list when more than ten pages are affected" do
+      config_hash = TEST_CONFIG["imgflow"]
+      originals = config_hash["originals"]
+      dest = File.join(test_site_dir, "_site")
+      FileUtils.mkdir_p(dest)
+      paths = (1..11).map do |index|
+        path = File.join(dest, "many-#{index}.html")
+        File.write(path, %(<img src="/#{originals}/photo.jpg">))
+        path
+      end
+      real_site = Jekyll::Site.new(Jekyll.configuration(
+                                     "source" => test_site_dir,
+                                     "destination" => dest,
+                                     "imgflow" => config_hash
+                                   ))
+
+      JekyllImgFlow::HooksSetup.warn_on_unpublished_original_references(real_site)
+
+      expect(Jekyll.logger).to have_received(:warn)
+        .with(/11 page\(s\).*, …/).at_least(:once)
+    ensure
+      paths&.each { |path| FileUtils.rm_f(path) }
+    end
   end
 
   describe "post_write validation wiring with real sites" do
@@ -743,7 +797,8 @@ RSpec.describe "JekyllImgFlow Hooks", :unit do
       originals = TEST_CONFIG["imgflow"]["originals"]
       html_path = File.join(dest, "wired-scan.html")
       File.write(html_path, %(<img src="/#{originals}/photo.jpg">))
-      real_site.imgflow_components = { manifest: double("manifest", save: nil) }
+      real_site.imgflow_components = { manifest: double("manifest", save: nil, prune_page_usage: nil,
+                                                                    store_render_fingerprints: nil) }
 
       Jekyll::Hooks.trigger :site, :post_write, real_site
 
@@ -755,7 +810,8 @@ RSpec.describe "JekyllImgFlow Hooks", :unit do
     it "raises through the post_write hook when production recorded failures" do
       allow(Jekyll).to receive(:env).and_return("production")
       real_site.imgflow_components = {
-        manifest: double("manifest", save: nil),
+        manifest: double("manifest", save: nil, prune_page_usage: nil,
+                                     store_render_fingerprints: nil),
         processing_failures: [{ page: "/index", error: "boom" }]
       }
 

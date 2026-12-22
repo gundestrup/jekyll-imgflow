@@ -129,7 +129,7 @@ module Jekyll
         process_variant(components, operation, params.merge(width: modal_width, format: format),
                         original_name, input_path, page_path)
       end
-    rescue FastImage::ImageFetchError, FastImage::UnknownImageType
+    rescue FastImage::FastImageException
       []
     end
 
@@ -189,7 +189,7 @@ module Jekyll
     end
 
     def variant_context(components, params, original_name, input_path, config)
-      digest = components[:filename_generator].file_digest(input_path)
+      digest = components[:manifest].file_digest_for(original_name, input_path)
       filename = components[:filename_generator].generate_filename(input_path, params)
       subdir = output_subdir(original_name)
       {

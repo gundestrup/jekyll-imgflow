@@ -275,4 +275,45 @@ RSpec.describe JekyllImgFlow::PictureTagPresetMigrator, :unit do
       expect(crop_op["crop"]).to eq({ "ratio" => "16:9", "position" => "top" })
     end
   end
+
+  describe "field mapping edge cases" do
+    let(:edge_dir) { create_test_dir("preset-migration-edge") }
+
+    before do
+      FileUtils.mkdir_p(File.join(edge_dir, "_data"))
+      File.write(File.join(edge_dir, "_data", "picture.yml"), <<~YAML)
+        presets:
+          tall:
+            height: 300
+            formats: [webp, original]
+          placed:
+            position: center
+            formats: [webp, original]
+      YAML
+    end
+
+    it "maps a height-only preset to a resize height operation" do
+      preview = described_class.new(edge_dir).preview_migration[:convertible]
+      tall = preview.find { |preset| preset[:name] == "tall" }
+
+      expect(tall[:preview]["operations"]).to include("resize" => { "height" => 300 })
+    end
+
+    it "maps a position-only preset to a crop position operation" do
+      preview = described_class.new(edge_dir).preview_migration[:convertible]
+      placed = preview.find { |preset| preset[:name] == "placed" }
+
+      expect(placed[:preview]["operations"]).to include("crop" => { "position" => "center" })
+    end
+
+    it "collects conversion errors per preset" do
+      edge_migrator = described_class.new(edge_dir)
+      allow(edge_migrator).to receive(:convert_preset_to_imgflow).and_raise("boom")
+
+      results = edge_migrator.migrate_presets
+
+      expect(results[:errors]).to include(hash_including(name: "tall", error: "boom"),
+                                          hash_including(name: "placed", error: "boom"))
+    end
+  end
 end

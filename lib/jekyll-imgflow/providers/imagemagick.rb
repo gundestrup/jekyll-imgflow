@@ -38,7 +38,12 @@ module JekyllImgFlow
                           ["magick", input_path.shellescape]
                         end
 
+        command_parts << "-auto-orient" if rotated?(input_path)
+
         @operations.each { |operation| append_imagemagick_operation(operation, command_parts) }
+
+        # Drop every metadata profile (EXIF, GPS, XMP) except the colour profile
+        command_parts.push("+profile", "!icc,*".shellescape)
 
         # Add output filename
         command_parts << output_path.shellescape

@@ -1,5 +1,6 @@
 ---
 layout: default
+title_heading: false
 ---
 {% include imgflow_gallery_style.html %}
 <div class="imgflow-gallery imgflow-gallery-folder">
@@ -16,7 +17,7 @@ layout: default
       <a href="{{ folder.url | relative_url }}">
         <span class="imgflow-book">
           {% if folder.cover %}
-          <img src="{{ folder.cover | gallery_image: 'thumb' | relative_url }}" width="{{ folder.cover.variants.thumb.width }}" height="{{ folder.cover.variants.thumb.height }}" alt="" loading="lazy" decoding="async">
+          <img src="{{ folder.cover | gallery_image: 'view' | relative_url }}" width="{{ folder.cover.variants.view.width }}" height="{{ folder.cover.variants.view.height }}" alt="" loading="lazy" decoding="async">
           {% endif %}
         </span>
         <span class="imgflow-gallery-name">{{ folder.title | escape }}</span>

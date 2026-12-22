@@ -7,6 +7,12 @@
 .imgflow-gallery a:focus-visible{outline:2px solid var(--imgflow-accent);outline-offset:3px}
 .imgflow-gallery h1{margin:1rem 0;font-size:1.4rem;font-weight:600}
 
+/* Site themes often style headings and lists in the content area; keep the gallery's look */
+.imgflow-gallery :is(h1,h2,h3,h4,strong){color:inherit}
+.imgflow-gallery :is(ol,ul,li){list-style:none}
+.imgflow-gallery :is(ol,ul)[class],.imgflow-gallery :is(nav,aside) :is(ol,ul){margin-left:0;margin-right:0}
+.imgflow-gallery li+li{margin-top:0}
+
 /* Dark top bar with the breadcrumb */
 .imgflow-gallery-breadcrumb{margin:0 -1rem;padding:.55rem 1rem;background:var(--imgflow-bar);color:var(--imgflow-bar-text);border-bottom:3px solid var(--imgflow-accent)}
 .imgflow-gallery-breadcrumb ol{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;margin:0;padding:0}
@@ -23,7 +29,7 @@
 
 /* Photo frame: black, soft rounded edges, orange ring on hover */
 .imgflow-frame{display:block;box-sizing:border-box;width:100%;padding:.3rem;background:#111;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:box-shadow .15s ease}
-.imgflow-frame img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;border-radius:6px;background:#333}
+.imgflow-frame img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:contain;border-radius:6px}
 .imgflow-gallery-photos a:hover .imgflow-frame,.imgflow-gallery-photos a:focus-visible .imgflow-frame{box-shadow:0 0 0 3px var(--imgflow-accent),0 6px 14px rgba(0,0,0,.3)}
 
 /* Folder: a closed book, the cover photo on the front, page edges on the right */
@@ -62,7 +68,7 @@
 .imgflow-roll li{flex:0 0 var(--frame);scroll-snap-align:center}
 .imgflow-gallery .imgflow-roll a{display:block;box-sizing:border-box;padding:4px;background:#000;border-radius:4px}
 .imgflow-gallery .imgflow-roll a:focus-visible{outline-offset:-2px}
-.imgflow-roll img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;border-radius:2px;opacity:.5;transition:opacity .15s ease}
+.imgflow-roll img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:contain;border-radius:2px;opacity:.5;transition:opacity .15s ease}
 .imgflow-roll a:hover img,.imgflow-roll a:focus-visible img{opacity:.9}
 /* The active frame: orange */
 .imgflow-gallery .imgflow-roll a[aria-current]{background:var(--imgflow-accent);box-shadow:0 0 10px var(--imgflow-accent)}

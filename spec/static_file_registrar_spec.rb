@@ -203,4 +203,63 @@ RSpec.describe JekyllImgFlow::StaticFileRegistrar, :unit do
       expect(second_set).not_to equal(first_set)
     end
   end
+
+  describe ".register lookup of files already listed" do
+    def listed_count(site, relative)
+      site.static_files.count { |sf| sf.relative_path.delete_prefix("/") == relative }
+    end
+
+    def reader_file(site, relative)
+      create_file(relative)
+      Jekyll::StaticFile.new(site, site.source, "/#{File.dirname(relative)}",
+                             File.basename(relative))
+    end
+
+    it "sees files another plugin adds between registrations" do
+      described_class.register(site, create_file("assets/images/optimized/first-1-a.webp"))
+      later = "assets/images/optimized/later-1-a.webp"
+      site.static_files << reader_file(site, later)
+
+      described_class.register(site, later)
+
+      expect(listed_count(site, later)).to eq(1)
+    end
+
+    it "adds a file again after a filter removed it from the list" do
+      relative = "assets/images/optimized/filtered-1-a.webp"
+      site.static_files << reader_file(site, relative)
+      described_class.register(site, create_file("assets/images/optimized/other-1-a.webp"))
+      site.static_files.reject! { |sf| sf.name == "filtered-1-a.webp" }
+
+      described_class.register(site, relative)
+
+      expect(listed_count(site, relative)).to eq(1)
+    end
+
+    it "adds a file again after the list is replaced" do
+      relative = "assets/images/optimized/replaced-1-a.webp"
+      described_class.register(site, create_file(relative))
+      site.static_files = []
+      site.imgflow_components = {}
+
+      described_class.register(site, relative)
+
+      expect(listed_count(site, relative)).to eq(1)
+    end
+
+    it "reads each listed file's path once however many files it registers" do
+      listed = Array.new(50) { |i| reader_file(site, "assets/images/originals/l#{i}.jpg") }
+      site.static_files.concat(listed)
+      calls = 0
+      listed.each do |sf|
+        sf.define_singleton_method(:relative_path) { (calls += 1) && super() }
+      end
+
+      20.times do |i|
+        described_class.register(site, create_file("assets/images/optimized/n#{i}-1-a.webp"))
+      end
+
+      expect(calls).to eq(listed.size)
+    end
+  end
 end

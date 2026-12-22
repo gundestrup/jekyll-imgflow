@@ -75,15 +75,27 @@ module JekyllImgFlow
     def copy_animated_image(original_name, input_path, output_path)
       Jekyll.logger.warn "🖼️  ImgFlow: Skipping resize for animated GIF '#{original_name}' — " \
                          "copying original as-is to preserve animation."
-      FileUtils.cp(input_path, output_path)
+      write_complete(output_path) { |partial| FileUtils.cp(input_path, partial) }
       @stats.record_cache_miss
     end
 
     def process_image(type, input_path, output_path, params)
-      elapsed = Benchmark.measure { process_single_operation(type, input_path, output_path, params) }
+      elapsed = Benchmark.measure do
+        write_complete(output_path) { |partial| process_single_operation(type, input_path, partial, params) }
+      end
       @stats.record_operation_time(type, elapsed.real)
       @stats.record_cache_miss
       record_compression_ratio(input_path, output_path, params)
+    end
+
+    # The image is written under a temporary name and renamed when done: a killed
+    # build must not leave a truncated file that a later build takes as finished.
+    def write_complete(output_path)
+      partial = File.join(File.dirname(output_path), ".partial-#{File.basename(output_path)}")
+      yield partial
+      File.rename(partial, output_path) if File.file?(partial)
+    ensure
+      FileUtils.rm_f(partial) if partial
     end
 
     def record_compression_ratio(input_path, output_path, params)
@@ -100,6 +112,7 @@ module JekyllImgFlow
       provider_name = @provider&.class&.provider_name || "unknown"
       @manifest.register_version(original_name, relative_path, params, version_type, page_path,
                                  file_digest, provider_name)
+      @manifest.checkpoint
     end
 
     # Process multiple operations on an image in sequence (batch)

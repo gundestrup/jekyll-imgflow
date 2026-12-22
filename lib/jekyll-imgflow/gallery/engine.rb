@@ -1,14 +1,10 @@
 # frozen_string_literal: true
 
-require "benchmark"
-
 module JekyllImgFlow
   module Gallery
-    # OperationProcessor for the gallery: same engine, two differences —
-    # generated files go to the gallery output directory in a sub-folder that
-    # mirrors the gallery folder (not the site-relative original path), and a
-    # `crop: "1:1"` param produces a centred square thumbnail by chaining the
-    # existing crop and resize operations (provider independent).
+    # OperationProcessor for the gallery: generated files go to the gallery output
+    # directory in a sub-folder that mirrors the gallery folder (not the
+    # site-relative original path).
     class OperationProcessor < JekyllImgFlow::OperationProcessor
       def initialize(provider, path_resolver, manifest, config, originals_prefix)
         super(provider, path_resolver, manifest, config)
@@ -19,33 +15,12 @@ module JekyllImgFlow
         relative = original_name.delete_prefix(@originals_prefix)
         File.dirname(relative).then { |dir| dir == "." ? nil : dir }
       end
-
-      def process_image(type, input_path, output_path, params)
-        return super unless params[:crop]
-
-        elapsed = Benchmark.measure { square_thumbnail(input_path, output_path, params) }
-        @stats.record_operation_time(type, elapsed.real)
-        @stats.record_cache_miss
-        record_compression_ratio(input_path, output_path, params)
-      end
-
-      private
-
-      def square_thumbnail(input_path, output_path, params)
-        operations = [
-          { type: :crop, params: { ratio: params[:crop] } },
-          { type: :resize, params: params.except(:crop) }
-        ]
-        process_batch_operations(operations, input_path, output_path)
-      end
     end
 
     # Produces gallery image variants through the shared ImgFlow components
     # (provider, manifest, filename scheme, static-file registration) using the
     # gallery's own originals/output directories and sizes.
     class Engine
-      SQUARE = "1:1"
-
       # Memoized per site in the shared component hash, so it follows the same
       # lifecycle as the rest of the engine.
       def self.for(site)
@@ -66,8 +41,23 @@ module JekyllImgFlow
         @settings = Settings.new(components[:config])
         @config = scoped_config(components[:config])
         @path_resolver = PathResolver.new(@config)
-        @digests = {}
+        @failed = Set.new
         @processor = build_processor
+      end
+
+      # Generate the images that are missing on `gallery.jobs` threads, so that
+      # rendering finds them ready. Only for local tools: the HTTP providers are
+      # services that should not be flooded with parallel requests.
+      # @param photos [Array] photos with `path` and `variants`
+      def prewarm(photos)
+        provider = @components[:provider]
+        return unless @processor && @settings.jobs > 1 && provider.is_a?(Providers::CliBase)
+
+        jobs = missing_jobs(photos)
+        return if jobs.empty?
+
+        workers = Array.new([@settings.jobs, jobs.size].min) { worker_for(provider) }
+        Prewarm.new(workers, @processor, @components[:manifest]).run(jobs)
       end
 
       # @param photo_path [String] path relative to the gallery root
@@ -101,18 +91,48 @@ module JekyllImgFlow
 
       def build_processor
         provider = @components[:provider]
-        return unless provider
+        processor_for(provider, @components[:manifest]) if provider
+      end
 
-        processor = OperationProcessor.new(provider, @path_resolver, @components[:manifest],
-                                           @config, @settings.originals)
+      def processor_for(provider, manifest)
+        processor = OperationProcessor.new(provider, @path_resolver, manifest, @config, @settings.originals)
         processor.stats = @components[:stats] if @components[:stats]
         processor
       end
 
+      # A provider of its own for one thread; the manifest stays with the caller.
+      def worker_for(provider)
+        Tags::TagRegistry.get_tag(:resize) # discover the tags before the threads start
+        processor_for(provider.class.new(provider.config), nil)
+      end
+
+      # Small photos have roles of the same width, which may share one output file.
+      def missing_jobs(photos)
+        jobs = photos.flat_map do |photo|
+          photo.variants.filter_map { |role, size| missing_job(photo.path, role, size["width"]) }
+        end
+        jobs.uniq(&:output)
+      end
+
+      def missing_job(photo_path, role, width)
+        filename, subdir, = locate(photo_path, role, width)
+        output = @path_resolver.resolve_source_output_path(filename, subdir)
+        params = params_for(role, width)
+        input = input_path(photo_path)
+        key = manifest_key(photo_path)
+        digest = digest_for(input)
+        return if ready?(key, params, digest, output)
+
+        Prewarm::Job.new(key: key, params: params, digest: digest, input: input, output: output)
+      end
+
+      def ready?(key, params, digest, output)
+        type = @config.determine_version_type(params)
+        @components[:manifest].version_exists?(key, params, type, digest) && File.file?(output)
+      end
+
       def params_for(role, width)
-        params = { width: width, format: @settings.format, quality: @settings.quality_for(role) }
-        params[:crop] = SQUARE if role == Sizing::THUMB
-        params
+        { width: width, format: @settings.format, quality: @settings.quality_for(role) }
       end
 
       def input_path(photo_path)
@@ -141,12 +161,21 @@ module JekyllImgFlow
         digest = digest_for(input)
         type = @config.determine_version_type(params)
         manifest = @components[:manifest]
-        if manifest.version_exists?(key, params, type, digest) && File.file?(output)
+        if ready?(key, params, digest, output)
           @components[:stats]&.record_cache_hit
           manifest.update_page_usage(key, params, type, page_path)
         else
-          process(key, params, digest, input, page_path)
+          attempt_once([output, digest]) { process(key, params, digest, input, page_path) }
         end
+      end
+
+      # Many pages show the same photo: a failing one is tried and reported once,
+      # not on every page. It stays in the set unless the block succeeds.
+      def attempt_once(attempt)
+        return unless @failed.add?(attempt)
+
+        yield
+        @failed.delete(attempt)
       end
 
       def process(key, params, digest, input, page_path)
@@ -159,10 +188,11 @@ module JekyllImgFlow
         @processor.process_operation(key, operation, input, page_path)
       end
 
-      # One SHA-256 per file per (path, mtime, size): three variants share it.
+      # Digests live in the shared manifest (keyed by path, mtime and size),
+      # so unchanged photos are not re-hashed on every build.
       def digest_for(path)
-        stat = File.stat(path)
-        @digests[[path, stat.mtime.to_f, stat.size]] ||= @components[:filename_generator].file_digest(path)
+        relative = path.delete_prefix("#{@settings.root(@site)}/")
+        @components[:manifest].file_digest_for(manifest_key(relative), path)
       end
     end
   end

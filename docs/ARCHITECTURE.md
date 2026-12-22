@@ -19,7 +19,7 @@ lib/jekyll-imgflow/
 ├── html_generator.rb            # Unified markup generation (picture/img/modal)
 ├── imgflow_tag.rb               # {% imgflow %} tag handler
 ├── intrinsic_dimensions.rb      # Read output pixel dimensions for emitted markup
-├── manifest_manager.rb          # Track image versions and page usage
+├── manifest_manager.rb          # Image versions, page usage, digests, metadata, render fingerprints
 ├── modal_assets.rb              # Inline CSS/JS for the image modal/lightbox
 ├── operation_processor.rb       # Process image operations
 ├── parser.rb                    # Parse liquid tag markup
@@ -29,27 +29,32 @@ lib/jekyll-imgflow/
 ├── preset_manager.rb            # Manage and process presets
 ├── processing_stats.rb          # Cache hit/miss and per-operation metrics
 ├── provider_registry.rb         # Manage available providers
+├── render_cache.rb              # Skip pages whose whole render input is unchanged
 ├── static_file_registrar.rb     # Register emitted files as StaticFile for publication
 ├── tag_render_helpers.rb        # Render-time tag helpers (input resolution, dependencies)
 ├── tag_scanner.rb               # [OPTIONAL] Scan content for validation/reporting
-├── tasks.rb                     # Rake tasks for preset listing/installing
+├── tasks.rb                     # Rake tasks for presets, gallery templates and cleaning
 ├── version.rb                   # Gem version information
 │
 ├── gallery/                     # Folder gallery (see usage/gallery.md)
 │   ├── engine.rb                # Gallery variants through the shared components
-│   ├── exif.rb                  # Camera information via the exiftool command
+│   ├── exif.rb                  # Whitelisted metadata via the exiftool command
 │   ├── filter.rb                # gallery_image Liquid filter
-│   ├── generator.rb             # Jekyll generator: folder pages, photo documents
+│   ├── generator.rb             # Folder/photo/date/place/map pages and photo documents
+│   ├── gps.rb                   # Coordinate rounding and outbound map links
 │   ├── layouts.rb               # Register gem layouts/includes in memory
+│   ├── location.rb              # Offline place names and hierarchy
 │   ├── page_data.rb             # Front matter for the generated pages
+│   ├── prewarm.rb               # Generate missing images on several threads
 │   ├── search_integration.rb    # Add icon_url for jekyll-client-search
 │   ├── settings.rb              # Validate the imgflow.gallery block
+│   ├── settings_options.rb      # Validate gps/location/dates/places/map blocks
 │   ├── sidecar.rb               # Folder _index.md (title, cover, introduction)
 │   ├── sizing.rb                # Predict variant dimensions
 │   ├── slug.rb                  # URL-safe folder and photo names
 │   ├── tree.rb                  # Scan the folder tree
-│   ├── _includes/               # Style, breadcrumb, tile, download, exif, roll, hooks
-│   └── _layouts/                # Folder and photo layouts
+│   ├── _includes/               # Style, breadcrumb, tiles, downloads, metadata, roll, hooks
+│   └── _layouts/                # Folder, photo and map layouts
 │
 ├── helpers/                     # Utility helpers
 │   └── http_downloader.rb       # Download HTTP/file:// URLs
@@ -85,7 +90,9 @@ _data/imgflow/presets/           # User-defined presets (YAML)
 
 assets/images/                   # Source directory
   ├── originals/                 # Original images
-  └── optimized/                 # Generated images copied by Jekyll
+  ├── optimized/                 # Generated images copied by Jekyll
+  ├── originals_gallery/         # Optional gallery originals
+  └── optimized_gallery/         # Optional generated gallery images
 
 .cache/imgflow/                   # Persistent cache (configurable)
   └── imgflow-manifest.json      # Manifest tracking all versions
@@ -102,16 +109,26 @@ Opt-in (`imgflow.gallery.enabled`); user guide in [usage/gallery.md](usage/galle
 It is a second consumer of the same engine, not a second engine:
 
 - `Gallery::Generator` scans the originals tree, adds one page per folder and one
-  collection document per photo. Image dimensions are predicted from the originals, so
-  nothing is resized while pages are being generated.
-- The layouts call the `gallery_image` filter. `Gallery::Engine` then generates or
-  reuses the variant and registers it through `StaticFileRegistrar`, so publication
-  stays usage-driven.
+  collection document per photo, plus optional date, place and map pages. Image
+  dimensions are predicted from the originals, so no resizing is needed to build
+  the page data.
+- `Gallery::Prewarm` generates missing variants in parallel before rendering.
+  The layouts call the `gallery_image` filter for anything still missing;
+  `Gallery::Engine` generates or reuses the variant and registers it through
+  `StaticFileRegistrar`, so publication stays usage-driven.
 - `Config#scoped` gives the gallery its own originals, output, sizes, format and
   quality. Provider, cache directory and manifest are shared; the manifest key of a
   gallery original is its site-relative path.
-- `Gallery::OperationProcessor` changes only the output sub-folder and builds the square
-  thumbnail from the existing crop and resize operations.
+- `Gallery::OperationProcessor` changes only the output sub-folder.
+- The gallery uses its own provider instance with `clean_output` set, so resizing
+  rotates by EXIF orientation and drops metadata. The main tags are not affected.
+- Optional metadata is read once per new/changed photo in one exiftool batch.
+  Whitelisted camera fields, date taken, keywords, GPS and place names are stored
+  in the photo's manifest entry and reused while mtime/size and the requested
+  field list are unchanged.
+- Deleting or moving a photo removes its manifest entry and generated files on
+  the next build; folder sidecars can suppress GPS/place/map output with
+  `gps: false`.
 - Hooks: includes are registered at `after_init` and layouts at `post_read` (a site file
   of the same name wins). The directory validation, exclusion and original filtering in
   `hooks.rb` cover the gallery directories too.
@@ -190,6 +207,22 @@ BuildTimeProcessor.process_changed_images()
 4. Write phase — Jekyll copies exactly the registered set into _site.
    Unreferenced cache files never ship.
 ```
+
+### **Persistent render cache**
+
+Before rendering, `HooksSetup.apply_render_cache` fingerprints every page and
+collection document through `RenderCache`. The fingerprint covers the item's
+baked data/content plus the relevant site configuration, template/plugin sources,
+navigation index and future-dated-post set. The answer is written into Jekyll's
+regenerator cache, so unchanged items are skipped in every build mode — not only
+with `--incremental` — and the file already in `_site` is kept.
+
+Images referenced by skipped pages are re-registered from the manifest's persisted
+page usage. If a generated file is missing, the affected pages are forced to render
+so their tags regenerate it. Page usage for re-rendered pages is reset and rebuilt;
+`RenderCache.persist` writes the new fingerprints with the manifest at `post_write`.
+Nothing environment-specific is part of rendering, so development and production
+share the cache.
 
 ### **Runtime Processing Flow (ImgflowTag)**
 

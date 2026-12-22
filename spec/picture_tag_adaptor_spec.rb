@@ -403,4 +403,22 @@ RSpec.describe JekyllImgFlow::PictureTagAdaptor, :unit do
       expect(attrs[:img]).to eq({})
     end
   end
+
+  describe "tag extraction edge cases" do
+    it "skips a preceding non-picture tag" do
+      result = adaptor.translate_to_imgflow("{% assign x = 1 %}{% picture hero a.jpg width:400 %}")
+
+      expect(result[:markup]).to include("a.jpg")
+    end
+
+    it "returns empty markup when there is no picture tag" do
+      expect(adaptor.translate_to_imgflow("plain text")).to eq(markup: "", attributes: {})
+    end
+
+    it "keeps the other quote kind inside quoted arguments" do
+      tag = adaptor.to_imgflow_tag(%({% picture a.jpg --alt "it's fine" %}))
+
+      expect(tag).to include(%(alt:"it's fine"))
+    end
+  end
 end

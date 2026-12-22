@@ -8,7 +8,7 @@ module JekyllImgFlow
     # A photo file below the gallery originals directory.
     class Photo
       attr_reader :name, :path, :folder
-      attr_accessor :slug, :variants, :exif
+      attr_accessor :slug, :variants, :exif, :date, :keywords, :gps, :place
 
       # @param name [String] file name, e.g. "IMG_0690.JPG"
       # @param path [String] path relative to the gallery root, e.g. "japan/IMG_0690.JPG"
@@ -25,6 +25,12 @@ module JekyllImgFlow
 
       def extension
         File.extname(name).delete(".").downcase
+      end
+
+      # A folder sidecar `gps: false` suppresses every location feature for
+      # the photos in that folder tree ("no location of any kind").
+      def gps_hidden?
+        folder.gps_hidden?
       end
     end
 
@@ -44,6 +50,11 @@ module JekyllImgFlow
 
       def root?
         parent.nil?
+      end
+
+      # True when this folder or any ancestor has a sidecar `gps: false`.
+      def gps_hidden?
+        sidecar["gps"] == false || (!root? && parent.gps_hidden?)
       end
 
       def title
