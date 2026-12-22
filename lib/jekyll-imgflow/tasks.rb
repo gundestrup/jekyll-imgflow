@@ -97,15 +97,48 @@ module JekyllImgFlow
         { installed: installed, skipped: skipped }
       end
 
+      # Copy the gallery layouts and includes into the site's _layouts/ and
+      # _includes/ so they can be edited; a copy of the same name always wins
+      # over the gem's, so an ejected copy replaces the gem version.
+      # @param overwrite [Boolean] If true, replace modified copies
+      # @return [Hash] Summary with :installed and :skipped arrays
+      def install_gallery_templates(overwrite: false)
+        installed = []
+        skipped = []
+        gallery_root = File.join(__dir__, "gallery")
+        { "_layouts" => Dir[File.join(gallery_root, "_layouts", "*.html")],
+          "_includes" => Dir[File.join(gallery_root, "_includes", "*.html")] }.each do |dir, files|
+          target_dir = File.join(Dir.pwd, dir)
+          FileUtils.mkdir_p(target_dir)
+          files.each do |gem_path|
+            name = File.basename(gem_path)
+            site_path = File.join(target_dir, name)
+            if File.exist?(site_path) && !overwrite
+              if same_content?(gem_path, site_path)
+                puts "  #{dir}/#{name}: already up to date (skip)"
+              else
+                puts "  #{dir}/#{name}: exists and differs (skip — use overwrite: true to replace)"
+                skipped << "#{dir}/#{name}"
+              end
+            else
+              existed = File.exist?(site_path)
+              FileUtils.cp(gem_path, site_path)
+              puts "  #{dir}/#{name}: #{existed ? 'updated' : 'installed'}"
+              installed << "#{dir}/#{name}"
+            end
+          end
+        end
+        { installed: installed, skipped: skipped }
+      end
+
       # Remove the generated-output and cache directories. In usage-driven
       # generation the cache is purely disposable: everything regenerates on
       # demand from the originals, so deletion is always safe and only costs
       # regeneration time. This is the manual cleanup mechanism — nothing is
       # deleted automatically per build.
       def clean_cache
-        output, cache_dir = cleanable_directories
         removed = []
-        [output, cache_dir].each do |dir|
+        cleanable_directories.each do |dir|
           path = File.join(Dir.pwd, dir)
           next unless File.directory?(path)
 
@@ -131,10 +164,13 @@ module JekyllImgFlow
         imgflow = site_config["imgflow"] || {}
         shared = site_config["shared_images_configs"] || {}
         merged = shared.merge(imgflow)
-        [
+        directories = [
           merged["output"] || Config::DEFAULT_OUTPUT,
           merged["cache_dir"] || Config::DEFAULT_CACHE_DIR
         ]
+        gallery = merged["gallery"]
+        directories << (gallery["output"] || Gallery::Settings::DEFAULTS["output"]) if gallery.is_a?(Hash)
+        directories
       rescue StandardError
         [Config::DEFAULT_OUTPUT, Config::DEFAULT_CACHE_DIR]
       end
@@ -162,6 +198,12 @@ module JekyllImgFlow
           task :install_presets, [:overwrite] do |_task, args|
             overwrite = args[:overwrite] == "true"
             JekyllImgFlow::Tasks.install_presets(overwrite: overwrite)
+          end
+
+          desc "Copy the gallery layouts and includes into _layouts/ and _includes/"
+          task :install_gallery_templates, [:overwrite] do |_task, args|
+            overwrite = args[:overwrite] == "true"
+            JekyllImgFlow::Tasks.install_gallery_templates(overwrite: overwrite)
           end
 
           desc "Remove generated image output and cache (regenerates on demand)"

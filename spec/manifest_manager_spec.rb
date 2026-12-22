@@ -507,6 +507,100 @@ RSpec.describe JekyllImgFlow::ManifestManager, :unit do
     end
   end
 
+  describe "#file_digest_for" do
+    let(:copy_rel) { "pictures/digest-cache-test.jpg" }
+    let(:copy_abs) { File.join(@site.source, @config.originals, copy_rel) }
+
+    before do
+      FileUtils.mkdir_p(File.dirname(copy_abs))
+      FileUtils.cp(File.join(@site.source, @config.originals, test_image_name), copy_abs)
+    end
+
+    after { FileUtils.rm_f(copy_abs) }
+
+    it "hashes the file once and reuses the digest while mtime and size are unchanged" do
+      first = manifest_manager.file_digest_for(copy_rel, copy_abs)
+      expect(first).to eq(Digest::SHA256.file(copy_abs).hexdigest)
+
+      expect(Digest::SHA256).not_to receive(:file)
+      expect(manifest_manager.file_digest_for(copy_rel, copy_abs)).to eq(first)
+    end
+
+    it "re-hashes when the file's mtime changes" do
+      manifest_manager.file_digest_for(copy_rel, copy_abs)
+      FileUtils.touch(copy_abs, mtime: Time.now + 60)
+
+      expect(Digest::SHA256).to receive(:file).with(copy_abs).and_call_original
+      manifest_manager.file_digest_for(copy_rel, copy_abs)
+    end
+
+    it "re-hashes when the file's size changes" do
+      manifest_manager.file_digest_for(copy_rel, copy_abs)
+      File.open(copy_abs, "ab") { |file| file.write("x") }
+
+      expect(Digest::SHA256).to receive(:file).with(copy_abs).and_call_original
+      manifest_manager.file_digest_for(copy_rel, copy_abs)
+    end
+
+    it "reuses the digest across builds (manifest saved and reloaded)" do
+      first = manifest_manager.file_digest_for(copy_rel, copy_abs)
+      manifest_manager.save
+
+      reloaded = described_class.new(@site)
+      expect(Digest::SHA256).not_to receive(:file)
+      expect(reloaded.file_digest_for(copy_rel, copy_abs)).to eq(first)
+    end
+  end
+
+  describe "#metadata_for and #store_metadata" do
+    let(:copy_rel) { "pictures/metadata-cache-test.jpg" }
+    let(:copy_abs) { File.join(@site.source, @config.originals, copy_rel) }
+    let(:data) { { "exif" => [{ "label" => "Camera", "value" => "Test" }], "date" => "2024-06-14 09:12" } }
+
+    before do
+      FileUtils.mkdir_p(File.dirname(copy_abs))
+      FileUtils.cp(File.join(@site.source, @config.originals, test_image_name), copy_abs)
+    end
+
+    after { FileUtils.rm_f(copy_abs) }
+
+    it "returns nil until metadata was stored for the current stat and field list" do
+      expect(manifest_manager.metadata_for(copy_rel, copy_abs, "fields")).to be_nil
+
+      manifest_manager.store_metadata(copy_rel, copy_abs, "fields", data)
+
+      expect(manifest_manager.metadata_for(copy_rel, copy_abs, "fields")).to eq(data)
+    end
+
+    it "invalidates when the mtime, size or field list changes" do
+      manifest_manager.store_metadata(copy_rel, copy_abs, "fields", data)
+      FileUtils.touch(copy_abs, mtime: Time.now + 60)
+      expect(manifest_manager.metadata_for(copy_rel, copy_abs, "fields")).to be_nil
+
+      manifest_manager.store_metadata(copy_rel, copy_abs, "fields", data)
+      File.open(copy_abs, "ab") { |file| file.write("x") }
+      expect(manifest_manager.metadata_for(copy_rel, copy_abs, "fields")).to be_nil
+
+      manifest_manager.store_metadata(copy_rel, copy_abs, "fields", data)
+      expect(manifest_manager.metadata_for(copy_rel, copy_abs, "other")).to be_nil
+    end
+
+    it "persists the metadata in the manifest JSON across builds" do
+      manifest_manager.store_metadata(copy_rel, copy_abs, "fields", data)
+      manifest_manager.save
+
+      json = JSON.parse(File.read(manifest_path))
+      expect(json.dig("images", copy_rel, "metadata", "data")).to eq(data)
+
+      reloaded = described_class.new(@site)
+      expect(reloaded.metadata_for(copy_rel, copy_abs, "fields")).to eq(data)
+    end
+
+    it "returns nil for a missing file" do
+      expect(manifest_manager.metadata_for("nope.jpg", "/nonexistent/nope.jpg", "fields")).to be_nil
+    end
+  end
+
   describe "#cleanup_deleted_originals" do
     let(:original_name) { test_image_name }
 
@@ -576,6 +670,33 @@ RSpec.describe JekyllImgFlow::ManifestManager, :unit do
   end
 
   describe "#cleanup_obsolete_defaults" do
+    it "never purges external (gallery) inputs whose sizes differ from the main matrix" do
+      # Gallery variants are typed :default against the gallery's own scoped
+      # sizes (thumb/view/big), which are not part of the main matrix. The
+      # cleanup must skip external entries entirely: otherwise a development
+      # pregenerate build deletes them right after prewarm and rendering
+      # regenerates them one by one on every build.
+      external_rel = "assets/other/gallery/photo.jpg"
+      external_abs = File.join(@site.source, external_rel)
+      FileUtils.mkdir_p(File.dirname(external_abs))
+      FileUtils.cp(File.join(@site.source, @config.originals, test_image_name), external_abs)
+      gallery_output = "/#{@config.output}/gallery/photo-120.avif"
+      gallery_file = File.join(@site.source, gallery_output)
+      FileUtils.mkdir_p(File.dirname(gallery_file))
+      FileUtils.touch(gallery_file)
+      manifest_manager.register_version(external_rel, gallery_output,
+                                        { width: 120, format: "avif", quality: 85 },
+                                        :default, nil)
+
+      manifest_manager.cleanup_obsolete_defaults([{ width: 400, format: "avif", quality: 85 }])
+
+      expect(manifest_manager.get_versions(external_rel)["default"].length).to eq(1)
+      expect(File.exist?(gallery_file)).to be true
+    ensure
+      FileUtils.rm_f(external_abs) if external_abs
+      FileUtils.rm_f(gallery_file) if gallery_file
+    end
+
     it "removes defaults and files that are no longer configured" do
       kept_operations = { width: 400, format: "webp", quality: 85 }
       obsolete_operations = { width: 800, format: "jpg", quality: 85 }
@@ -816,17 +937,83 @@ RSpec.describe JekyllImgFlow::ManifestManager, :unit do
   end
 
   describe "#reset_page_usage" do
-    it "clears specialized usage while preserving default versions" do
+    it "clears the usage of the given pages only" do
       manifest_manager.register_version(test_image_name, "/default.jpg", { width: 400 },
                                         :default, nil)
       manifest_manager.register_version(test_image_name, "/specialized.jpg", { width: 500 },
-                                        :specialized, "page.html")
+                                        :specialized, ["page.html", "other.html"])
 
-      manifest_manager.reset_page_usage
+      manifest_manager.reset_page_usage(["page.html"])
 
       versions = manifest_manager.get_versions(test_image_name)
       expect(versions["default"].length).to eq(1)
-      expect(versions["specialized"].first["used_on"]).to be_empty
+      expect(versions["specialized"].first["used_on"]).to eq(["other.html"])
+    end
+  end
+
+  describe "#prune_page_usage" do
+    it "forgets the usage of pages that no longer exist" do
+      manifest_manager.register_version(test_image_name, "/out.jpg", { width: 500 },
+                                        :specialized, ["kept.html", "gone.html"])
+
+      manifest_manager.prune_page_usage(["kept.html"])
+
+      expect(manifest_manager.get_versions(test_image_name)["specialized"].first["used_on"])
+        .to eq(["kept.html"])
+    end
+  end
+
+  describe "#outputs_used_by" do
+    it "lists the generated files the given pages depend on" do
+      manifest_manager.register_version(test_image_name, "/out.jpg", { width: 500 },
+                                        :specialized, ["a.html", "b.html"])
+      manifest_manager.register_version(test_image_name, "/other.jpg", { width: 600 },
+                                        :specialized, ["c.html"])
+
+      expect(manifest_manager.outputs_used_by(["a.html", "c.html"]))
+        .to eq("/out.jpg" => ["a.html"], "/other.jpg" => ["c.html"])
+    end
+  end
+
+  describe "#cleanup_gallery" do
+    let(:external_rel) { "assets/images/originals_gallery/album/photo.jpg" }
+    let(:external_abs) { File.join(@site.source, external_rel) }
+
+    before do
+      FileUtils.mkdir_p(File.dirname(external_abs))
+      FileUtils.cp(File.join(@site.source, @config.originals, test_image_name), external_abs)
+    end
+
+    after { FileUtils.rm_f(external_abs) }
+
+    it "removes the entries and files of deleted or moved gallery photos" do
+      output = "/#{@config.output}/gallery/photo.avif"
+      file = File.join(@site.source, output)
+      FileUtils.mkdir_p(File.dirname(file))
+      FileUtils.touch(file)
+      manifest_manager.register_version(external_rel, output, { width: 120 }, :default, nil)
+
+      manifest_manager.cleanup_gallery("assets/images/originals_gallery", [])
+
+      expect(manifest_manager.versions?(external_rel)).to be false
+      expect(File.exist?(file)).to be false
+    end
+
+    it "keeps the entries of photos still in the tree" do
+      manifest_manager.register_version(external_rel, "/x.avif", { width: 120 }, :default, nil)
+
+      manifest_manager.cleanup_gallery("assets/images/originals_gallery", [external_rel])
+
+      expect(manifest_manager.versions?(external_rel)).to be true
+    end
+  end
+
+  describe "#render_fingerprints" do
+    it "stores the render cache fingerprints in the manifest JSON" do
+      manifest_manager.store_render_fingerprints("a.html" => "f1")
+      manifest_manager.save
+
+      expect(described_class.new(@site).render_fingerprints).to eq("a.html" => "f1")
     end
   end
 
@@ -1004,6 +1191,30 @@ RSpec.describe JekyllImgFlow::ManifestManager, :unit do
       versions = manifest["test.jpg"]["versions"]["default"]
       expect(versions.length).to eq(1)
       expect(versions.first["file_digest"]).to eq("sha256hash")
+    end
+  end
+
+  describe "corrupt manifest" do
+    it "starts fresh with a warning when the manifest file is not valid JSON" do
+      file = manifest_path
+      previous = File.exist?(file) ? File.binread(file) : nil
+      FileUtils.mkdir_p(File.dirname(file))
+      File.write(file, "{not valid json")
+      allow(Jekyll.logger).to receive(:warn)
+
+      fresh = described_class.new(@site)
+
+      expect(Jekyll.logger).to have_received(:warn).with(/Corrupt manifest/)
+      expect(fresh.render_fingerprints).to eq({})
+    ensure
+      previous ? File.binwrite(file, previous) : FileUtils.rm_f(file)
+    end
+  end
+
+  describe "#normalize_operations" do
+    it "normalizes arrays and symbols to JSON-friendly values" do
+      expect(manifest_manager.normalize_operations([{ width: 400, crop: :top }]))
+        .to eq([{ "width" => 400, "crop" => "top" }])
     end
   end
 end

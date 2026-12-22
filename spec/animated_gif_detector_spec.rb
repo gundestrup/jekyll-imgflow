@@ -24,6 +24,10 @@ RSpec.describe JekyllImgFlow::AnimatedGifDetector, :unit do
     it "returns false for a non-existent file" do
       expect(described_class.animated?("/nonexistent/path.gif")).to be false
     end
+
+    it "returns false when the path cannot be read as a file (a directory)" do
+      Dir.mktmpdir { |dir| expect(described_class.animated?(dir)).to be false }
+    end
   end
 
   describe "#animated?" do

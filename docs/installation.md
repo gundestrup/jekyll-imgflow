@@ -55,6 +55,7 @@ That's it. Everything else has sensible defaults:
 | `publish_originals` | `false` | Publish the originals directory to `_site`. Off by default: originals are processing inputs, not output. Tags that fall back to the original still copy the referenced file individually. Set `true` only if your content links to originals directly |
 | `pregenerate` | `false` | Development-only opt-in: bulk-warm the size/format matrix cache during build. Generated files are cache only — they are never published unless a rendered tag references them |
 | `image_modal` | `true` | Generate modal/lightbox candidates and wire click-to-zoom markup |
+| `gallery` | off | Opt-in folder gallery (`gallery.enabled: true`); its own folders, sizes and URL, sharing the provider and cache settings. See [Folder gallery](usage/gallery.md) |
 
 **Full config** (override any default):
 
@@ -119,7 +120,7 @@ imgflow:
   quality: 90  # override only what you need
 ```
 
-The ImgFlow-specific behavior keys `pregenerate` and `publish_originals` are
+The ImgFlow-specific behavior keys `pregenerate`, `publish_originals` and `gallery` are
 **not** inherited from `shared_images_configs` — they only take effect inside
 the `imgflow:` section, so picture_tag-compatible shared configuration cannot
 activate ImgFlow behavior unintentionally.

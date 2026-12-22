@@ -5,6 +5,7 @@ require "simplecov-cobertura" if ENV["CI"]
 require "ostruct"
 require "fastimage"
 require "open3"
+require "exiftool_vendored"
 require_relative "../scripts/test_logger"
 require_relative "support/test_directory_helper"
 require_relative "support/test_pictures"
@@ -12,6 +13,11 @@ require_relative "support/test_environment"
 
 # Auto-start test logging for all test runs
 TestLogger.auto_start
+
+ENV["PATH"] = [
+  ExiftoolVendored.path_to_exiftool_home,
+  ENV.fetch("PATH", nil)
+].compact.join(File::PATH_SEPARATOR)
 
 SimpleCov.start do
   skip "/spec/"

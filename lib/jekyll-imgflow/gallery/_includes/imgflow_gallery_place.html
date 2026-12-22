@@ -1,0 +1,9 @@
+{% if page.photo.place %}
+<p class="imgflow-gallery-place">
+  {% if page.places and page.places.size > 0 %}
+  {% for place in page.places %}<a href="{{ place.url | relative_url }}">{{ place.title | escape }}</a>{% unless forloop.last %}, {% endunless %}{% endfor %}
+  {% else %}
+  {{ page.photo.place.text | escape }}
+  {% endif %}
+</p>
+{% endif %}

@@ -299,4 +299,12 @@ RSpec.describe JekyllImgFlow::Parser, :unit do
       expect(result[:error]).to eq("No image path found in markup")
     end
   end
+
+  describe "simple operation mappings" do
+    it "parses a watermark option into a watermark operation" do
+      result = described_class.parse("image.jpg watermark:hello", nil)
+
+      expect(result[:operations]).to include(type: :watermark, params: { text: "hello" })
+    end
+  end
 end

@@ -75,7 +75,11 @@ A live branch dependency or per-run network download would make tests
 non-reproducible, dependent on GitHub/network availability, vulnerable to
 unexpected fixture changes, and hard to correlate with a released gem version.
 
-## Development and deploy image processing — OPEN
+## Development and deploy image processing — ✅ IMPLEMENTED in v1.0.0 (2026-12-13)
+
+Status: shipped as usage-driven generation and publication (option 5 below); see the
+`[1.0.0] - 2026-12-13` entry in `CHANGELOG.md`. The rest of this section is the design
+record and its acceptance criteria.
 
 ### Goal
 

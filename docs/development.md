@@ -69,12 +69,15 @@ The project follows the [rubygems guide](https://github.com/rubygems/guides/blob
 for dependency management:
 
 - **Runtime dependencies** (gems needed by users of the gem) go in the
-  **gemspec** (`s.add_dependency`). Keep version constraints wide (e.g.
-  `>= 4.0`) so the gem coexists with other gems in a user's application.
+  **gemspec** (`s.add_dependency`). Keep version constraints as wide as the
+  versions actually supported and tested (Jekyll is currently `>= 4.4.1`,
+  `< 5.0`) so the gem coexists with other gems in a user's application.
 - **Development dependencies** (gems needed only to develop/test the gem)
   go in the **Gemfile** `:development` group, never in the gemspec. The
   Gemfile uses the `gemspec` directive to pull runtime deps automatically,
-  so there is no duplication.
+  so there is no duplication. `exiftool_vendored` and `jekyll-leaflet` are
+  pinned there so the gallery's optional metadata and map integrations run in
+  tests; neither is a runtime dependency.
 
 ```bash
 # Add a runtime dependency (edit gemspec, then bundle install)

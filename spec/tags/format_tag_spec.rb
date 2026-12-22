@@ -200,4 +200,19 @@ RSpec.describe JekyllImgFlow::Tags::FormatTag, :unit do
       )
     end
   end
+
+  describe "#validate_format with canonical names" do
+    let(:jpeg_site) do
+      config_hash = TEST_CONFIG.merge("imgflow" => TEST_CONFIG["imgflow"].merge("formats" => %w[jpeg jpg]))
+      double("site", config: config_hash, source: "/tmp/test_site", dest: "/tmp/test_site/_site")
+    end
+    let(:jpeg_tag) do
+      jpeg_config = JekyllImgFlow::Config.new(jpeg_site)
+      described_class.new(JekyllImgFlow::ProviderRegistry.new(jpeg_config).current_provider)
+    end
+
+    it "standardizes jpeg to jpg" do
+      expect(jpeg_tag.send(:validate_format, "JPEG")).to eq("jpg")
+    end
+  end
 end

@@ -28,7 +28,7 @@ module JekyllImgFlow
 
         begin
           FastImage.size(image_path)
-        rescue FastImage::UnknownImageType, FastImage::ImageFetchError
+        rescue FastImage::FastImageException
           [nil, nil]
         end
       end

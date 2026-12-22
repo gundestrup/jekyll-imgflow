@@ -549,4 +549,10 @@ RSpec.describe JekyllImgFlow::Tags::CropTag, :unit do
       expect(result[:calculated_y]).to eq(0)
     end
   end
+
+  describe "#validate_ratio" do
+    it "rejects ratios with zero or negative dimensions" do
+      expect { tag.send(:validate_ratio, "0:16") }.to raise_error(ArgumentError, /positive numbers/)
+    end
+  end
 end

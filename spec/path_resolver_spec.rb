@@ -248,4 +248,10 @@ RSpec.describe JekyllImgFlow::PathResolver, :unit do
       expect(result).not_to include(site.dest)
     end
   end
+
+  describe "#site_dest" do
+    it "returns the configured site destination" do
+      expect(path_resolver.site_dest).to eq(site.dest)
+    end
+  end
 end

@@ -360,4 +360,29 @@ RSpec.describe JekyllImgFlow::ProviderRegistry, :unit do
       expect(providers.length).to eq(2)
     end
   end
+
+  describe ".register_provider" do
+    it "warns when the provider file cannot be required" do
+      allow(Jekyll.logger).to receive(:warn)
+
+      described_class.register_provider("missing_provider")
+
+      expect(Jekyll.logger).to have_received(:warn)
+        .with("ImgFlow:", /Failed to require provider missing_provider/)
+    end
+
+    it "warns when the provider class is missing from the file" do
+      allow(Jekyll.logger).to receive(:warn)
+      allow(JekyllImgFlow::Providers).to receive(:const_get).and_wrap_original do |original, name, *args|
+        raise NameError, "uninitialized constant #{name}" if name == "BaseProvider"
+
+        original.call(name, *args)
+      end
+
+      described_class.register_provider("base_provider")
+
+      expect(Jekyll.logger).to have_received(:warn)
+        .with("ImgFlow:", /Failed to load provider base_provider/)
+    end
+  end
 end

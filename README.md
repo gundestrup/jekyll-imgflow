@@ -5,6 +5,7 @@
 ![Jekyll ImgFlow](docs/assets/images/jekyll-imgflow-logo.png)
 
 A [Jekyll](https://jekyllrb.com/) plugin for automatic image optimization with multiple providers and formats.
+Requires Ruby 3.4+ and Jekyll 4.4.1–4.x.
 
 [![CI](https://github.com/gundestrup/jekyll-imgflow/actions/workflows/ci.yml/badge.svg)](https://github.com/gundestrup/jekyll-imgflow/actions/workflows/ci.yml)
 [![Gem Version](https://img.shields.io/gem/v/jekyll-imgflow)](https://rubygems.org/gems/jekyll-imgflow)
@@ -79,6 +80,7 @@ imgflow:
 
 - **Multiple Providers**: [Sharp](https://github.com/lovell/sharp), [ImageMagick](https://github.com/ImageMagick/ImageMagick), [LibVips](https://github.com/libvips/libvips), [Imgproxy](https://github.com/imgproxy/imgproxy), [Weserv](https://github.com/weserv/images), [Flyimg](https://github.com/flyimg/flyimg)
 - **Modern Formats**: WebP, AVIF, JPG, PNG with automatic fallbacks
+- **Folder Gallery** (opt-in): a browsable photo gallery built from a folder tree, with downloads, optional camera/place metadata, date/place/map pages and a film roll; with jekyll-client-search installed, pictures and albums are searchable without configuration. See [Folder gallery](docs/usage/gallery.md)
 - **Picture Tag Support**: Full [Jekyll Picture Tag](https://github.com/robwierzbowski/jekyll_picture_tag) compatibility
 - **Usage-Driven Generation**: Only the images your pages actually reference are generated and shipped — no bulk matrix, no unused files in `_site`
 - **Docker Services**: Ready-to-use image processing containers
@@ -98,6 +100,7 @@ imgflow:
 - **[Provider Setup](docs/providers.md)** - Configure image providers
 - **[Docker Services](docs/docker.md)** - Using Docker containers
 - **[Presets System](docs/usage/presets.md)** - Predefined configurations
+- **[Folder Gallery](docs/usage/gallery.md)** - Browsable photo gallery from a folder tree (opt-in)
 
 ### Development
 

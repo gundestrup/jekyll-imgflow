@@ -1,5 +1,123 @@
 # Changelog
 
+## [1.1.0] - 2026-12-22
+
+### Changed — potentially breaking
+
+- The supported Jekyll range is now `>= 4.4.1, < 5.0` instead of `>= 4.0`,
+  matching the version line used by the gundestrup.dk integration site. Sites
+  pinned to Jekyll 4.0–4.4.0 must upgrade Jekyll before using this release.
+
+### Added
+
+- **Folder gallery** (opt-in, `imgflow.gallery.enabled: true`). Turns a folder
+  tree (default `assets/images/originals_gallery/`) into browsable pages:
+  - thumbnails that keep the photo's ratio; generated images are rotated upright
+    by EXIF orientation and carry no EXIF or GPS;
+  - folder pages with cover images and photo counts, a breadcrumb and an
+    optional per-folder `_index.md` (title, cover, Markdown introduction);
+  - photo pages with a 512 px view, a click-to-open 2000 px modal with
+    previous/next navigation, and a download icon with one link per size
+    (120/512/2000 px);
+  - optional camera information (`exif: true`, read with `exiftool`, never GPS);
+  - a scrollable film roll showing 5 frames on each side of the current one
+    (`roll`), which has an orange frame, and gliding to the selected frame;
+  - a default style modelled on Piwigo's default theme (dark breadcrumb bar,
+    orange accent, colour variables), with folders as closed books and photos in
+    a black rounded frame (plain CSS, overridable include).
+
+  Photos are documents in a `gallery` collection. With jekyll-client-search
+  0.6.0 or newer installed, pictures and albums are searchable without configuration (opt out
+  with `imgflow.gallery.search: false`) and labelled as such; they are kept out
+  of related articles. The thumbnail is the result's icon. The gallery reuses the
+  existing engine (provider, quality, cache, manifest, usage-driven publication),
+  needs a local image tool (sharp, libvips or ImageMagick) and keeps only its own
+  settings under `imgflow.gallery`. Layouts and includes ship in the gem and are
+  registered in memory: a file of the same name in the site wins and nothing is
+  copied into the site. New `gallery_image` Liquid filter and `Config#scoped`.
+  Generated pages set `hide_hero: true` alongside the layouts' `title_heading: false`,
+  so themes such as bulma-clean-theme do not add a second title above the gallery
+  heading. See `docs/usage/gallery.md`.
+- The ImgFlow modal supports previous/next buttons and arrow keys
+  (`data-imgflow-prev` / `data-imgflow-next`) and opens automatically for
+  `#big` on triggers marked `data-imgflow-autoopen`.
+- Gallery images are generated in parallel before rendering (`gallery.jobs`,
+  default half the CPU cores), and camera information is cached between builds.
+
+- **Gallery metadata enrichment**: the extracted metadata is persisted in the
+  persistent manifest entry of each original (mtime + size + field list), so
+  unchanged photos are never re-read. New opt-in settings under `imgflow.gallery`:
+  - `gps: { enabled, links, precision }` — OpenStreetMap/Google links on the photo
+    page, rounded coordinates, `noopener noreferrer`; a folder sidecar
+    `gps: false` suppresses them.
+  - `location: { enabled, level, max_distance_km }` — offline place names from the
+    photographer's tags or exiftool geolocation (distance-guarded), bounded by
+    `level`; requires `exif: true`.
+  - `dates: { enabled, path }` — year/month pages built from the date taken.
+  - `places: { enabled, path }` — place pages (countries, regions, cities).
+  - `map: { enabled, path }` — `map.geojson` and a jekyll-leaflet map page
+    (skipped with a warning without the plugin).
+  - Keywords and date taken join the EXIF fields; photo documents carry `tags`,
+    `places` and a richer `excerpt`/`content`.
+  - `site.data["imgflow_gallery"]` exposes the gallery root; the new
+    `rake imgflow:install_gallery_templates` ejects the layouts/includes.
+  The manifest now also stores each original's stat and digest for reuse
+  (`ManifestManager#file_digest_for`), and the obsolete-defaults cleanup skips
+  external (gallery) entries.
+
+- **Persistent render cache** for gallery pages: an unchanged gallery page is skipped
+  and its images are published from the manifest's page usage instead of re-running the
+  tags (adding one photo re-renders ~6 gallery pages). The site's own pages and posts
+  always render. A change to the environment, configuration, templates, plugins,
+  `_data`, or another page's address or front matter renders the gallery pages again.
+  Gallery photos that are deleted or moved now have their manifest entry and generated
+  files removed on the next build.
+
+### Fixed
+
+- Unchanged gallery pages were sometimes all rendered again: Jekyll adds derived
+  settings to `config["kramdown"]` when it first converts Markdown, and that counted as
+  a configuration change. The configuration is now compared as it was when the site was
+  created.
+- Jekyll emptied its whole disk cache (`.jekyll-cache`) on every build: ImgFlow
+  added its generated directories to `exclude` after the site was created, so
+  Jekyll's two configuration checks always disagreed. The excludes are now added
+  while the configuration is read (`Configuration#add_default_excludes`).
+- Gallery pages set `has_toc: false`, so a theme's automatic child-page list
+  (just-the-docs convention) no longer scans every page of the site on each of
+  thousands of photo pages. On a 2,342-photo site a full render dropped from
+  28 to about 3.5 minutes.
+- Registering images as static files scanned the whole `site.static_files`
+  list on every call, so the cost grew with the square of the image count. It
+  now uses an index of the listed paths. Publishing the 8,653 images of skipped
+  pages on an unchanged start took 6.8 s and now takes 0.4 s.
+- Every new `jekyll build` or `jekyll serve` copied every static image into the
+  destination again, because Jekyll remembers its copies only in memory. A
+  static image whose copy there already has the same size and modification time
+  is now left alone (Jekyll gives each copy its source's modification time).
+  Only plain `Jekyll::StaticFile` images are affected; other files and
+  subclasses from other plugins keep Jekyll's behaviour.
+- Gallery location lookups now parse exiftool's comma-separated
+  `GeolocationPosition` (`lat, lon`) as well as the space-separated form. Before
+  this, real exiftool output could silently bypass the configured
+  `location.max_distance_km` guard.
+- Three FastImage fallback clauses rescued the non-existent
+  `FastImage::ImageFetchError` constant, so an unreadable image raised a
+  `NameError` instead of falling back; they now rescue
+  `FastImage::FastImageException` (and have tests).
+- A broken-off build no longer starts over: the manifest is saved every few
+  seconds while images are generated ahead of rendering (gallery), not only at the
+  end. While pages render it is saved when the build ends, because the page usage
+  it records is then incomplete. Images are written
+  under a temporary name, so a half-written file is never reused.
+- `{% imgflow %}` tags turn originals with an EXIF orientation upright. Before,
+  such photos could be published sideways, and crops could fail with "bad extract
+  area".
+- libvips and ImageMagick no longer copy EXIF metadata, including GPS positions,
+  into generated images; sharp already dropped it. The colour profile is kept
+  (libvips 8.15+). Images already in the cache are not regenerated by themselves:
+  run `rake imgflow:clean` once.
+
 ## [1.0.0] - 2026-12-13
 
 ### Changed — BREAKING

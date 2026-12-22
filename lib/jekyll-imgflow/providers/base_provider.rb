@@ -4,6 +4,8 @@ require "open3"
 require "pathname"
 require "fileutils"
 
+require "fastimage"
+
 module JekyllImgFlow
   module Providers
     # Base provider class - all providers must inherit from this
@@ -270,7 +272,6 @@ module JekyllImgFlow
 
       def get_image_dimensions(image_path)
         # Use FastImage for better performance and reliability
-        require "fastimage"
         dimensions = FastImage.size(image_path)
 
         unless dimensions
@@ -389,6 +390,17 @@ module JekyllImgFlow
       end
 
       protected
+
+      # True when the original has an EXIF orientation that viewers apply, so its
+      # stored pixels are not the upright picture. FastImage, which the tags use
+      # for crop and resize geometry, already reports the upright size.
+      def rotated?(input_path)
+        return false unless File.file?(input_path) && !svg?(input_path)
+
+        FastImage.new(input_path).orientation.to_i > 1
+      rescue FastImage::FastImageException, SystemCallError
+        false
+      end
 
       # Hook for subclasses to perform pre-execution work (e.g. SVG warnings).
       def before_execute(_input_path); end

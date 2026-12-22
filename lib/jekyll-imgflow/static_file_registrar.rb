@@ -30,14 +30,35 @@ module JekyllImgFlow
       return unless relative
       return relative if dedup_set(site).include?(relative)
 
-      # Reader-created static files use a leading slash; manually created ones
-      # do not. Normalize both sides before comparing.
-      existing = site.static_files.any? do |sf|
-        sf.relative_path.delete_prefix("/") == relative
-      end
-      site.static_files << build_static_file(site, relative) unless existing
+      site.static_files << build_static_file(site, relative) unless listed?(site, relative)
       dedup_set(site) << relative
       relative
+    end
+
+    # Whether site.static_files already holds the file (added by the reader or
+    # another plugin). Looks it up in an index of the list's paths instead of
+    # scanning the list, which made registering N files cost N² comparisons.
+    # The index follows the list while it only grows, and is rebuilt when the
+    # list is replaced (Site#reset) or anything already indexed moved or went
+    # away (reject! filters).
+    def listed?(site, relative)
+      files = site.static_files
+      index = static_index(site)
+      index.replace(empty_index(files)) unless appended_only?(index, files)
+      # Reader-created static files use a leading slash; manually created ones
+      # do not. Index both without it.
+      files[index[:size]..].each { |sf| index[:paths] << sf.relative_path.delete_prefix("/") }
+      index.update(size: files.length, last: files.last)
+      index[:paths].include?(relative)
+    end
+
+    # True when files is the indexed list with entries only added at its end:
+    # removing an entry shifts the last indexed one or shortens the list.
+    def appended_only?(index, files)
+      size = index[:size]
+      return false unless index[:list].equal?(files) && files.length >= size
+
+      size.zero? || files[size - 1].equal?(index[:last])
     end
 
     # Normalize an absolute or source-relative path to a slashless
@@ -76,13 +97,25 @@ module JekyllImgFlow
     end
 
     def dedup_set(site)
+      per_build(site, :registered_static_files) { Set.new }
+    end
+
+    def static_index(site)
+      per_build(site, :static_file_index) { empty_index(nil) }
+    end
+
+    def empty_index(list)
+      { list: list, size: 0, last: nil, paths: Set.new }
+    end
+
+    # Per-build state kept in site.imgflow_components (cleared on reset), or
+    # on the site itself when the components are not set up.
+    def per_build(site, key)
       components = site.respond_to?(:imgflow_components) ? site.imgflow_components : nil
-      if components
-        components[:registered_static_files] ||= Set.new
-      else
-        site.instance_variable_get(:@imgflow_registered_files) ||
-          site.instance_variable_set(:@imgflow_registered_files, Set.new)
-      end
+      return components[key] ||= yield if components
+
+      ivar = :"@imgflow_#{key}"
+      site.instance_variable_get(ivar) || site.instance_variable_set(ivar, yield)
     end
   end
 end

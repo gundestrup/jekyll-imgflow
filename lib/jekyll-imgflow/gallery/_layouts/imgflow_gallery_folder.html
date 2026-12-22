@@ -1,0 +1,37 @@
+---
+layout: default
+title_heading: false
+---
+{% include imgflow_gallery_style.html %}
+<div class="imgflow-gallery imgflow-gallery-folder">
+  {% include imgflow_gallery_breadcrumb.html %}
+  {% include imgflow_gallery_search.html %}
+  <h1>{{ page.title | escape }}</h1>
+  {% if page.intro_html != "" %}
+  <div class="imgflow-gallery-intro">{{ page.intro_html }}</div>
+  {% endif %}
+  {% if page.folders.size > 0 %}
+  <ul class="imgflow-gallery-grid imgflow-gallery-folders">
+    {% for folder in page.folders %}
+    <li>
+      <a href="{{ folder.url | relative_url }}">
+        <span class="imgflow-book">
+          {% if folder.cover %}
+          <img src="{{ folder.cover | gallery_image: 'view' | relative_url }}" width="{{ folder.cover.variants.view.width }}" height="{{ folder.cover.variants.view.height }}" alt="" loading="lazy" decoding="async">
+          {% endif %}
+        </span>
+        <span class="imgflow-gallery-name">{{ folder.title | escape }}</span>
+        <span class="imgflow-gallery-count">{{ folder.count }}</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if page.photos.size > 0 %}
+  <ul class="imgflow-gallery-grid imgflow-gallery-photos">
+    {% for photo in page.photos %}
+    {% include imgflow_gallery_tile.html photo=photo %}
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>

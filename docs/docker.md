@@ -133,6 +133,11 @@ imgflow:
 >   originals during a cold CI build — this has never worked for HTTP providers,
 >   even before originals became unpublished. Use sharp/libvips/imagemagick for
 >   cold-build pipelines.
+>
+> - **The folder gallery needs CLI providers.** Gallery originals are never
+>   published, so Imgproxy, Weserv and Flyimg cannot fetch them. Use sharp,
+>   libvips or ImageMagick for `imgflow.gallery`; see
+>   [Folder gallery](usage/gallery.md).
 
 ### Testing Services
 

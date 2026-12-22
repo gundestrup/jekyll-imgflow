@@ -18,6 +18,7 @@ module JekyllImgFlow
       HooksSetup.validate_image_directories(site, config)
       HooksSetup.exclude_generated_directories(site, config)
       HooksSetup.warn_on_include_collision(site, config)
+      RenderCache.remember_config(site)
     end
 
     # Components will be initialized on first use (lazy loading)
@@ -45,15 +46,22 @@ module JekyllImgFlow
   Jekyll::Hooks.register :site, :pre_render do |site|
     Jekyll.logger.info "🔌 ImgFlow pre_render hook - creating default versions"
 
-    HooksSetup.force_rerender_when_incremental(site) if site.is_a?(Jekyll::Site)
+    HooksSetup.apply_render_cache(site) if site.is_a?(Jekyll::Site)
 
     # Initialize and run BuildTimeProcessor
     build_time_processor = BuildTimeProcessor.new(site)
-    build_time_processor.process_changed_images
+    results = build_time_processor.process_changed_images
 
     HooksSetup.warn_on_http_provider_without_published_originals(site)
 
-    Jekyll.logger.info "✅ ImgFlow: Default versions created and manifest saved"
+    # Only claim generation/saving when the matrix actually did work: in
+    # usage-driven mode nothing is generated up front, and a fully cached
+    # matrix run also produces no new versions.
+    if results && (results[:completed].to_i + results[:failed].to_i).positive?
+      Jekyll.logger.info "✅ ImgFlow: Default versions created and manifest saved"
+    else
+      Jekyll.logger.info "✅ ImgFlow: image cache check complete (no default versions generated)"
+    end
   end
 
   # Save final manifest after template rendering (single writer)
@@ -62,6 +70,8 @@ module JekyllImgFlow
 
     if site.imgflow_components && site.imgflow_components[:manifest]
       manifest = site.imgflow_components[:manifest]
+      RenderCache.persist(site)
+      manifest.prune_page_usage(site.imgflow_components[:render_candidates] || [])
       manifest.save
       Jekyll.logger.info "✅ ImgFlow: Final manifest saved with all page usage data"
     else
@@ -93,7 +103,11 @@ module JekyllImgFlow
       return unless components.is_a?(Hash)
 
       components.delete(:registered_static_files)
+      components.delete(:static_file_index)
       components.delete(:processing_failures)
+      components.delete(:render_context)
+      components.delete(:render_pending)
+      components.delete(:render_candidates)
     end
 
     # Validate the configured image directories and normalize them for
@@ -106,11 +120,30 @@ module JekyllImgFlow
     # delete the manifest.
     def validate_image_directories(site, config)
       normalized = {}
-      %w[originals output cache_dir].each do |key|
-        normalized[key] = validate_subdirectory_shape(key, config.public_send(key).to_s)
+      image_directory_settings(config).each do |key, value|
+        normalized[key] = validate_subdirectory_shape(key, value.to_s)
         validate_containment(site, key, normalized[key]) if site.is_a?(Jekyll::Site)
       end
       validate_disjoint_directories(normalized)
+    end
+
+    # The directories that must stay disjoint: the main originals/output/cache,
+    # plus the gallery's own originals/output when the gallery is enabled.
+    def image_directory_settings(config)
+      settings = { "originals" => config.originals, "output" => config.output,
+                   "cache_dir" => config.cache_dir }
+      return settings unless Gallery::Settings.enabled?(config)
+
+      gallery = Gallery::Settings.new(config)
+      settings.merge("gallery.originals" => gallery.originals, "gallery.output" => gallery.output)
+    end
+
+    # Directories whose generated content is registered explicitly at render
+    # time and therefore excluded from normal Jekyll collection.
+    def generated_directories(config)
+      directories = [config.output, config.cache_dir]
+      directories << Gallery::Settings.new(config).output if Gallery::Settings.enabled?(config)
+      directories
     end
 
     # Lexical shape: a dedicated subdirectory without parent escapes. Leading
@@ -159,7 +192,7 @@ module JekyllImgFlow
     end
 
     def validate_disjoint_directories(normalized)
-      [%w[originals output], %w[originals cache_dir], %w[output cache_dir]].each do |first, second|
+      normalized.keys.combination(2).each do |first, second|
         a = normalized[first]
         b = normalized[second]
         nested = a == b || a.start_with?("#{b}/") || b.start_with?("#{a}/")
@@ -184,12 +217,14 @@ module JekyllImgFlow
     # causing rebuild loops.
     def exclude_generated_directories(site, config)
       exclude = site.config["exclude"] ||= []
-      [config.output, config.cache_dir].each do |dir|
+      generated_directories(config).each do |dir|
         pattern = exclusion_pattern(dir)
-        next if pattern.empty? || exclude.include?(pattern) || exclude.include?(dir)
+        next if pattern.empty?
 
-        exclude << pattern
-
+        # Normally already added by DefaultExcludes before the site existed;
+        # appending here would make Jekyll empty .jekyll-cache every build.
+        exclude << pattern unless exclude.include?(pattern) || exclude.include?(dir)
+        # jekyll-watch only ignores excluded directories that exist when it starts.
         FileUtils.mkdir_p(File.join(site.source, dir.gsub(%r{\A/+}, "")))
       end
     end
@@ -205,7 +240,7 @@ module JekyllImgFlow
     # whole output directory. Respect the user's intent but make it visible.
     def warn_on_include_collision(site, config)
       includes = Array(site.config["include"])
-      [config.output, config.cache_dir].each do |dir|
+      generated_directories(config).each do |dir|
         normalized = dir.to_s.gsub(%r{\A/+}, "").chomp("/")
         collision = includes.find do |inc|
           inc_normalized = inc.to_s.gsub(%r{\A/+}, "").chomp("/")
@@ -225,32 +260,89 @@ module JekyllImgFlow
     # individually during rendering.
     def filter_originals_from_static_files(site)
       config = Config.new(site)
-      return if config.publish_originals
+      prefixes = unpublished_originals_prefixes(config)
+      return if prefixes.empty?
 
-      prefix = "#{config.originals.to_s.gsub(%r{\A/+}, '').chomp('/')}/"
       before = site.static_files.length
       site.static_files.reject! do |sf|
-        sf.relative_path.delete_prefix("/").start_with?(prefix)
+        relative = sf.relative_path.delete_prefix("/")
+        prefixes.any? { |prefix| relative.start_with?(prefix) }
       end
       removed = before - site.static_files.length
       Jekyll.logger.info "🔌 ImgFlow: filtered #{removed} unpublished original(s) from output" if removed.positive?
     end
 
-    # In incremental mode, unchanged pages are not re-rendered — but
-    # site.static_files is wiped on every reset, so render-time registration
-    # must be rebuilt every build. Force all pages/documents through the
-    # regenerator so tags execute on every incremental build. Image processing
-    # itself stays cached; the cost is Liquid re-rendering only.
-    def force_rerender_when_incremental(site)
-      return unless site.incremental?
+    # Gallery originals are never published (the gallery always generates its
+    # own variants); the main originals follow `publish_originals`.
+    def unpublished_originals_prefixes(config)
+      directories = []
+      directories << config.originals unless config.publish_originals
+      directories << Gallery::Settings.new(config).originals if Gallery::Settings.enabled?(config)
+      directories.map { |dir| "#{dir.to_s.gsub(%r{\A/+}, '').chomp('/')}/" }
+    end
 
+    # The persistent render cache: decide per gallery page whether its whole
+    # render input is unchanged and seed Jekyll's regenerator with the answer.
+    # The site's own pages always render, also with --incremental, so that
+    # their tags register the images they use.
+    # Skipped pages keep the file already in the destination and their images
+    # are published from the manifest's page usage instead of re-running their
+    # tags; re-rendered pages re-register exactly what they use.
+    def apply_render_cache(site)
+      manifest = (site.imgflow_components || {})[:manifest]
+      candidates_map = {}
+      rendered_keys = []
+      skipped_keys = []
+
+      each_renderable(site) do |item, key, candidates|
+        candidates.each { |candidate| candidates_map[candidate] = key }
+        (render_item?(site, item, key) ? rendered_keys : skipped_keys).concat(candidates)
+      end
+
+      return unless manifest
+
+      publish_for_skipped(site, manifest, skipped_keys, candidates_map)
+      manifest.reset_page_usage(rendered_keys)
+      site.imgflow_components[:render_candidates] = candidates_map.keys
+    end
+
+    def render_item?(site, item, key)
+      return false if item.respond_to?(:write?) && !item.write?
+      return RenderCache.force(site, key) unless RenderCache.gallery_item?(item)
+
+      RenderCache.decide(site, key, item.destination(site.dest), item.data, item.content.to_s)
+    end
+
+    def each_renderable(site)
       site.pages.each do |page|
-        site.regenerator.force(site.in_source_dir(page.relative_path))
+        yield page, site.in_source_dir(page.relative_path), candidates_for(page)
       end
       site.collections.each_value do |collection|
-        collection.docs.each { |doc| site.regenerator.force(doc.path) }
+        collection.docs.each { |doc| yield doc, doc.path, candidates_for(doc) }
       end
-      Jekyll.logger.debug "🔌 ImgFlow: forced re-render of all content for incremental correctness"
+    end
+
+    # The strings page-usage entries are written with (a document's path data
+    # or its URL). Match on all of them so old manifests keep working.
+    def candidates_for(item)
+      [item.url, (item.relative_path if item.respond_to?(:relative_path)), item.path]
+        .compact.map(&:to_s).uniq
+    end
+
+    # Publish the images of skipped pages from the persisted page usage. A
+    # missing generated file forces its pages to re-render, where the tags
+    # regenerate it.
+    def publish_for_skipped(site, manifest, skipped_keys, candidates_map)
+      manifest.outputs_used_by(skipped_keys).each do |output, used|
+        if File.file?(site.in_source_dir(output.delete_prefix("/")))
+          StaticFileRegistrar.register(site, output)
+        else
+          used.each do |candidate|
+            key = candidates_map[candidate]
+            RenderCache.force(site, key) if key
+          end
+        end
+      end
     end
 
     # HTTP providers (imgproxy/weserv/flyimg) fetch originals over HTTP. With

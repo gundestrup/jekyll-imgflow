@@ -51,4 +51,22 @@ RSpec.describe JekyllImgFlow::GeneratedFileCleaner, :unit do
         .to raise_error(RuntimeError, /Refusing to delete optimized directory/)
     end
   end
+
+  describe "#clear" do
+    it "unregisters static files under the output directory and deletes them" do
+      generated_dir = File.join(source, output)
+      FileUtils.mkdir_p(generated_dir)
+      File.write(File.join(generated_dir, "photo.webp"), "x")
+      real_site = Jekyll::Site.new(Jekyll.configuration(
+                                     "source" => source, "destination" => destination, "quiet" => true
+                                   ))
+      real_site.static_files << Jekyll::StaticFile.new(real_site, source, "/#{output}", "photo.webp")
+      cleaner = described_class.new(real_site, config)
+
+      cleaned = cleaner.clear
+
+      expect(cleaned).to eq(1)
+      expect(real_site.static_files).to be_empty
+    end
+  end
 end
