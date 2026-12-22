@@ -182,7 +182,7 @@ module JekyllImgFlow
       end
 
       def normalize_url(value)
-        url = "/#{value.strip.gsub(%r{\A/+|/+\z}, '')}"
+        url = "/#{value.strip.split('/').drop_while(&:empty?).join('/')}"
         url = "" if url == "/"
         return url if url.match?(URL_PATTERN)
 
