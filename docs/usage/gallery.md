@@ -268,7 +268,7 @@ With [jekyll-client-search](https://github.com/gundestrup/jekyll-client-search)
 in the site, the gallery is searchable without any configuration: posts stay
 searched, pictures and albums are added, and each result is labelled
 **Picture**, **Album**, **Article** or **Page** (the labels come from
-jekyll-client-search, newer than 0.5.3; rename them with its `type_labels`).
+jekyll-client-search 0.6.0 or newer; rename them with its `type_labels`).
 
 ImgFlow does this while the configuration is read, when the plugin is listed in
 `plugins`, loaded from the Gemfile or configured with `client_search`:

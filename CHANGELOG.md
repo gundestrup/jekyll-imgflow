@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.1.0] - 2026-12-22
 
 ### Changed — potentially breaking
 
@@ -27,7 +27,7 @@
     a black rounded frame (plain CSS, overridable include).
 
   Photos are documents in a `gallery` collection. With jekyll-client-search
-  installed, pictures and albums are searchable without configuration (opt out
+  0.6.0 or newer installed, pictures and albums are searchable without configuration (opt out
   with `imgflow.gallery.search: false`) and labelled as such; they are kept out
   of related articles. The thumbnail is the result's icon. The gallery reuses the
   existing engine (provider, quality, cache, manifest, usage-driven publication),
