@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.1] - 2026-12-24
+
+### Fixed
+
+- Descriptions of photo pages keep the day of a Danish date. jekyll-seo-tag read
+  "14. juni 2024" as a numbered list, so search engines and link previews got
+  "juni 2024".
+
 ## [1.2.0] - 2026-12-24
 
 ### Added

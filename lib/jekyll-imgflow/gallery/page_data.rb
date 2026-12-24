@@ -100,7 +100,7 @@ module JekyllImgFlow
           "date" => File.mtime(File.join(@settings.root(@site), photo.path)),
           "render_with_liquid" => false,
           "categories" => names,
-          "excerpt" => excerpt_for(photo, names),
+          "excerpt" => keep_leading_number(excerpt_for(photo, names)),
           "icon_url" => icon_url(photo),
           "search_type" => "picture",
           "breadcrumbs" => breadcrumbs(folder) + [folder_link(folder)],
@@ -296,6 +296,12 @@ module JekyllImgFlow
         tags << taken[0].to_s if taken
         tags.concat(Location.names(photo.place, @settings.location_level)) if @settings.location? && photo.place && !photo.gps_hidden?
         tags.reject(&:empty?).uniq
+      end
+
+      # jekyll-seo-tag reads the excerpt as Markdown, where "14. juni 2024" starts a
+      # numbered list and loses its number. A non-breaking space prevents that.
+      def keep_leading_number(text)
+        text.sub(/\A(\d+\.) /, "\\1\u00a0")
       end
 
       def excerpt_for(photo, names)
