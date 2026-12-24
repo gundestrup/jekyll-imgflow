@@ -1,4 +1,4 @@
-<nav class="imgflow-gallery-breadcrumb" aria-label="Breadcrumb">
+<nav class="imgflow-gallery-breadcrumb" aria-label="{{ 'breadcrumb' | gallery_text | escape }}">
   <ol>
     {% for crumb in page.breadcrumbs %}
     <li><a href="{{ crumb.url | relative_url }}">{{ crumb.title | escape }}</a></li>

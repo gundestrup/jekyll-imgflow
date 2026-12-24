@@ -1,5 +1,5 @@
 <div class="imgflow-downloads">
-  <svg class="imgflow-icon-download" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Download">
+  <svg class="imgflow-icon-download" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="{{ 'download' | gallery_text | escape }}">
     <path d="M12 4v10"/><path d="M8 10.5l4 4 4-4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
   </svg>
   <ul>
@@ -10,7 +10,7 @@
     {% if role == "thumb" %}{% assign larger = page.photo.variants.view %}{% else %}{% assign larger = page.photo.variants.big %}{% endif %}
     {% if role != "big" and larger.width == variant.width and larger.height == variant.height %}{% continue %}{% endif %}
     {% if variant.width > variant.height %}{% assign longest = variant.width %}{% else %}{% assign longest = variant.height %}{% endif %}
-    <li><a href="{{ page.photo | gallery_image: role | relative_url }}" download title="Download {{ variant.width }}&times;{{ variant.height }}">{{ longest }}px</a></li>
+    <li><a href="{{ page.photo | gallery_image: role | relative_url }}" download title="{{ 'download' | gallery_text | escape }} {{ variant.width }}&times;{{ variant.height }}">{{ longest }}px</a></li>
     {% endfor %}
   </ul>
 </div>

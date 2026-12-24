@@ -18,7 +18,7 @@ module JekyllImgFlow
     # in config.rb
     EXTRA_CONFIG_KEYS = %w[
       cache_dir imgproxy_url weserv_url flyimg_url sharp_url
-      optimize_qualities gallery
+      optimize_qualities gallery labels
     ].freeze
 
     def self.to_h
@@ -26,7 +26,7 @@ module JekyllImgFlow
         "gem" => "jekyll-imgflow",
         "version" => VERSION,
         "tags" => TAGS,
-        "filters" => %w[gallery_image],
+        "filters" => %w[gallery_date gallery_image gallery_text],
         "config" => {
           "imgflow" => (Config::CORE_CONFIG_DEFAULTS.keys +
                         Config::BOOLEAN_CONFIG_DEFAULTS.keys +

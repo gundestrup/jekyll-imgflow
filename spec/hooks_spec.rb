@@ -822,15 +822,15 @@ RSpec.describe "JekyllImgFlow Hooks", :unit do
   end
 
   describe "modal asset injection wiring" do
-    it "injects modal assets into documents containing modal triggers" do
+    it "injects modal assets in the page's language into documents containing modal triggers" do
       output = %(<html><body><a data-imgflow-modal="x">img</a></body></html>)
-      doc = double("doc", output: output)
+      doc = double("doc", output: output, site: instance_double(Jekyll::Site, config: {}), data: { "lang" => "da" })
       injected = output
       allow(doc).to receive(:output=) { |value| injected = value }
 
       Jekyll::Hooks.trigger :documents, :post_render, doc
 
-      expect(injected).not_to eq(output)
+      expect(injected).to include("imgflow-modal-overlay", '"close":"Luk"')
     end
 
     it "leaves documents without output untouched" do

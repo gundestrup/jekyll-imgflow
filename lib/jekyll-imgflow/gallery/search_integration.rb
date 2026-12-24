@@ -24,12 +24,26 @@ module JekyllImgFlow
         collections = Array(search["collections"] || "posts").map(&:to_s)
         return config if !collections.include?(label) && too_old?(search)
 
-        config["client_search"] = search.merge(
+        config["client_search"] = with_type_labels(search, config).merge(
           "collections" => collections | [label],
           "passthrough_fields" => with_icon(Array(search["passthrough_fields"])),
           "icon_field" => search.fetch("icon_field", FIELD)
         )
         config
+      end
+
+      # Pictures and albums are named in the site's language; names the site
+      # chose itself win. Only added when they differ from the English ones,
+      # which jekyll-client-search shows anyway.
+      def with_type_labels(search, config)
+        own = search["type_labels"]
+        return search unless own.nil? || own.is_a?(Hash)
+
+        texts = Texts.for(Config.new(Struct.new(:config).new(config)))
+        names = %w[picture album].to_h { |type| [type, texts[type]] }
+        return search if names == { "picture" => "Picture", "album" => "Album" }
+
+        search.merge("type_labels" => names.merge((own || {}).transform_keys(&:to_s)))
       end
 
       # The gallery collection's name when the gallery wants to be searched.

@@ -25,6 +25,7 @@ module JekyllImgFlow
 
     JS = <<~JS
       (function(){
+      var t=window.imgflowModalLabels||{};
       function openModal(trigger,alt){
       var o=document.createElement('div');
       o.className='imgflow-modal-overlay';
@@ -40,7 +41,7 @@ module JekyllImgFlow
       i.src=href;
       i.alt=alt||'';i.className='imgflow-modal-image';p.appendChild(i);
       var b=document.createElement('button');
-      b.className='imgflow-modal-close';b.setAttribute('aria-label','Close');
+      b.className='imgflow-modal-close';b.setAttribute('aria-label',t.close||'Close');
       b.innerHTML='&times;';
       o.appendChild(b);o.appendChild(p);document.body.appendChild(o);
       var prev=trigger.getAttribute('data-imgflow-prev');
@@ -52,8 +53,8 @@ module JekyllImgFlow
       n.textContent=sign;
       n.addEventListener('click',function(e){e.stopPropagation();go(u);});
       o.appendChild(n);}
-      nav(prev,'imgflow-modal-prev','Previous image','\u2039');
-      nav(next,'imgflow-modal-next','Next image','\u203a');
+      nav(prev,'imgflow-modal-prev',t.previous||'Previous image','\u2039');
+      nav(next,'imgflow-modal-next',t.next||'Next image','\u203a');
       function c(){document.body.removeChild(o);
       document.removeEventListener('keydown',k);
       if(window.location.hash==='#big'&&window.history.replaceState)
@@ -65,32 +66,42 @@ module JekyllImgFlow
       if(e.target===o||e.target===b)c();});
       document.addEventListener('keydown',k);}
       document.addEventListener('click',function(e){
-      var t=e.target.closest('[data-imgflow-modal]');
-      if(!t)return;e.preventDefault();
-      openModal(t,t.getAttribute('data-imgflow-alt'));});
+      var a=e.target.closest('[data-imgflow-modal]');
+      if(!a)return;e.preventDefault();
+      openModal(a,a.getAttribute('data-imgflow-alt'));});
       if(window.location.hash==='#big'){
       var auto=document.querySelector('[data-imgflow-modal][data-imgflow-autoopen]');
       if(auto)openModal(auto,auto.getAttribute('data-imgflow-alt'));}
       })();
     JS
 
-    def self.inject(html)
+    # @param labels [Hash] texts that replace the script's English ones:
+    #   "close", "previous" and "next"
+    def self.inject(html, labels = {})
       return html unless html&.include?("data-imgflow-modal")
 
       style_tag = "<style>\n#{CSS}</style>"
-      script_tag = "<script>\n#{JS}</script>"
+      script_tag = "<script>\n#{labels_js(labels)}#{JS}</script>"
 
       if html.include?("</head>")
-        html = html.sub("</head>", "#{style_tag}\n</head>")
-        html = html.sub("</body>", "#{script_tag}\n</body>") if html.include?("</body>")
+        html = html.sub("</head>") { "#{style_tag}\n</head>" }
+        html = html.sub("</body>") { "#{script_tag}\n</body>" } if html.include?("</body>")
       elsif html.include?("</body>")
-        html = html.sub("</body>", "#{style_tag}\n#{script_tag}\n</body>")
+        html = html.sub("</body>") { "#{style_tag}\n#{script_tag}\n</body>" }
       else
         html = "#{html}\n#{style_tag}\n#{script_tag}"
       end
 
       html
     end
+
+    # "<" is escaped so that no text can end the script element.
+    def self.labels_js(labels)
+      return "" if labels.empty?
+
+      "window.imgflowModalLabels=#{JSON.generate(labels).gsub('<', '\\u003c')};\n"
+    end
+    private_class_method :labels_js
   end
 
   # Modal wrapping logic for HtmlGenerator — extracted to keep HtmlGenerator

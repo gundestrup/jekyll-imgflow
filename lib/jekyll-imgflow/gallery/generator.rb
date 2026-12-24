@@ -19,12 +19,13 @@ module JekyllImgFlow
 
         @site = site
         @settings = Settings.new(config)
+        @texts = Texts.for(config)
         root = scan(config)
         return unless root
 
         engine = Engine.for(site)
         engine.prewarm(photos_in(root))
-        @page_data = PageData.new(site, @settings, engine)
+        @page_data = PageData.new(site, @settings, engine, @texts)
         collection = ensure_collection
         check_reserved_names(root)
         root.each_folder { |folder| add_folder(folder, collection) }
@@ -187,12 +188,12 @@ module JekyllImgFlow
 
         base = "#{@settings.url}/#{@settings.dates_path}/"
         root_link = @page_data.root_link(root)
-        dates_crumb = { "title" => "Dates", "url" => base }
+        dates_crumb = { "title" => @texts["dates"], "url" => base }
         years = dated.group_by { |photo| photo.date[0, 4] }
         year_tiles = years.keys.sort.map do |year|
           @page_data.group_tile(year, "#{base}#{year}/", years[year], years[year].first)
         end
-        add_group_page(base, @page_data.group_page("date", "Dates", [root_link], folders: year_tiles))
+        add_group_page(base, @page_data.group_page("date", @texts["dates"], [root_link], folders: year_tiles))
         years.each { |year, list| add_year_pages(year, list, base, [root_link, dates_crumb]) }
       end
 
@@ -200,13 +201,13 @@ module JekyllImgFlow
         year_url = "#{base}#{year}/"
         months = photos.group_by { |photo| photo.date[5, 2] }
         month_tiles = months.keys.sort.map do |month|
-          title = PageData::MONTHS[month.to_i - 1]
+          title = @texts.month_title(month.to_i)
           @page_data.group_tile(title, "#{year_url}#{month}/", months[month], months[month].first)
         end
         add_group_page(year_url, @page_data.group_page("date", year, breadcrumbs,
                                                        folders: month_tiles, photos: photos))
         months.each do |month, list|
-          title = "#{PageData::MONTHS[month.to_i - 1]} #{year}"
+          title = "#{@texts.month_title(month.to_i)} #{year}"
           month_crumbs = breadcrumbs + [{ "title" => year, "url" => year_url }]
           add_group_page("#{year_url}#{month}/",
                          @page_data.group_page("date", title, month_crumbs, photos: list))
@@ -224,8 +225,8 @@ module JekyllImgFlow
         base = "#{@settings.url}/#{@settings.places_path}/"
         tree = place_tree(photos, @settings.location_level)
         root_link = @page_data.root_link(root)
-        places_crumb = { "title" => "Places", "url" => base }
-        add_group_page(base, @page_data.group_page("place", "Places", [root_link],
+        places_crumb = { "title" => @texts["places"], "url" => base }
+        add_group_page(base, @page_data.group_page("place", @texts["places"], [root_link],
                                                    folders: place_tiles(tree, base)))
         add_place_nodes(tree, base, [root_link, places_crumb])
       end

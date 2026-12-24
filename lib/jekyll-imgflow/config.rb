@@ -55,7 +55,7 @@ module JekyllImgFlow
     # ImgFlow-specific behavior keys are not inherited from the shared
     # jekyll_picture_tag compatibility layer — picture_tag has no such keys,
     # so values there would activate ImgFlow behavior unintentionally.
-    IMGFLOW_ONLY_KEYS = %w[pregenerate publish_originals gallery].freeze
+    IMGFLOW_ONLY_KEYS = %w[pregenerate publish_originals gallery labels].freeze
 
     # Settings a derived (scoped) config may override. Everything else —
     # providers, backend priority, cache directory — is shared with the parent.
@@ -65,7 +65,7 @@ module JekyllImgFlow
                 :quality, :backend_priority, :imgproxy_url,
                 :weserv_url, :flyimg_url,
                 :optimize_qualities, :fallback_format, :image_modal,
-                :pregenerate, :publish_originals, :gallery
+                :pregenerate, :publish_originals, :gallery, :labels
 
     def initialize(site)
       @site = site
@@ -90,6 +90,7 @@ module JekyllImgFlow
       @weserv_url = cfg["weserv_url"]
       @flyimg_url = cfg["flyimg_url"]
       @gallery = cfg["gallery"]
+      @labels = cfg["labels"]
     end
 
     def default_optimize_qualities

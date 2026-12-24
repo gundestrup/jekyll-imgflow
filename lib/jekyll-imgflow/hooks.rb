@@ -87,7 +87,9 @@ module JekyllImgFlow
   # Inject modal CSS/JS into pages that contain data-imgflow-modal triggers
   %i[pages documents].each do |type|
     Jekyll::Hooks.register type, :post_render do |doc|
-      doc.output = ModalAssets.inject(doc.output) if doc.output
+      next unless doc.output&.include?("data-imgflow-modal")
+
+      doc.output = ModalAssets.inject(doc.output, Texts.for(Config.new(doc.site), page: doc.data).modal)
     end
   end
 

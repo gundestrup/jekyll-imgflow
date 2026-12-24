@@ -74,7 +74,7 @@ imgflow:
   gallery:
     enabled: true
     url: /gallery                              # where the gallery is served
-    title: Gallery                             # title of the gallery root page
+    title: Gallery                             # title of the gallery root page; default: "Gallery" in the site's language
     collection: gallery                        # photos are documents in site.gallery
     layout: default                            # layout the gallery layouts extend; null = none
     originals: assets/images/originals_gallery
@@ -169,6 +169,35 @@ Two weeks in **Japan**, spring 2024.
 - The Markdown body is converted to HTML and shown above the tiles. Liquid in
   it is **not** evaluated.
 
+## Language
+
+The gallery is in the site's language: set `lang` in `_config.yml`. English and
+Danish are included; other languages show English until you add them. The buttons
+of the image viewer, which any page can use, follow the page's own `lang` first.
+
+```yaml
+lang: da
+```
+
+`imgflow.labels` changes the texts. Give one set for the whole site, or one set
+per language. Texts you leave out keep the included translation:
+
+```yaml
+imgflow:
+  labels:
+    da:
+      dates: Efter dato
+    de:
+      taken: Aufgenommen
+      date: "%{day}. %{month} %{year}"
+```
+
+The keys are in
+[`locales/en.yml`](../../lib/jekyll-imgflow/locales/en.yml). `month_1` to
+`month_12` are the months as written inside a date. Addresses such as
+`/gallery/dates/` do not follow the language; set them with `dates.path`,
+`places.path` and `map.path`.
+
 ## Customizing the templates
 
 The gallery ships two layouts and a few includes. They are loaded from the gem —
@@ -202,7 +231,12 @@ Images are produced by the `gallery_image` Liquid filter:
 
 It takes the photo hash from the page data and a size (`thumb`, `view`, `big`),
 generates the file if needed, registers it for publication and returns its URL
-path. Always `escape` file names and titles in your own templates: they come
+path. Two more filters give the gallery's own texts in the site's language:
+`{{ "taken" | gallery_text | escape }}` and `{{ page.photo.date | gallery_date }}`,
+which is HTML with links to the date pages when those exist. Entries in
+`page.photo.exif` have a translated `label` and a fixed `key`, such as `camera`.
+
+Always `escape` file names and titles in your own templates: they come
 from the file system.
 
 ### Look
@@ -267,7 +301,7 @@ open (`#big`). On the photo page itself the arrow keys move between photos too.
 With [jekyll-client-search](https://github.com/gundestrup/jekyll-client-search)
 in the site, the gallery is searchable without any configuration: posts stay
 searched, pictures and albums are added, and each result is labelled
-**Picture**, **Album**, **Article** or **Page** (the labels come from
+**Picture**, **Album**, **Article** or **Page** in the site's language (this needs
 jekyll-client-search 0.6.0 or newer; rename them with its `type_labels`).
 
 ImgFlow does this while the configuration is read, when the plugin is listed in
