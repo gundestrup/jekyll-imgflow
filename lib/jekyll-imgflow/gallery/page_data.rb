@@ -12,13 +12,13 @@ module JekyllImgFlow
       FOLDER_LAYOUT = "imgflow_gallery_folder"
       PHOTO_LAYOUT = "imgflow_gallery_photo"
       MAP_LAYOUT = "imgflow_gallery_map"
-      MONTHS = %w[January February March April May June July August September
-                  October November December].freeze
 
-      def initialize(site, settings, engine)
+      # @param texts [Texts] in the site's language, like all gallery pages
+      def initialize(site, settings, engine, texts)
         @site = site
         @settings = settings
         @engine = engine
+        @texts = texts
         @summaries = {}.compare_by_identity
       end
 
@@ -84,7 +84,7 @@ module JekyllImgFlow
       end
 
       def map_page(breadcrumbs, geojson_url)
-        base("map", "Map").merge(
+        base("map", @texts["map"]).merge(
           "layout" => MAP_LAYOUT,
           "breadcrumbs" => breadcrumbs,
           "geojson_url" => geojson_url
@@ -208,7 +208,7 @@ module JekyllImgFlow
             "url" => photo_url(photo.folder, photo),
             "variants" => photo.variants
           }
-          summary["exif"] = photo.exif if @settings.exif? && photo.exif
+          summary["exif"] = @texts.exif(photo.exif) if @settings.exif? && photo.exif
           date = date_data(photo)
           summary["date"] = date if date
           gps = gps_data(photo)
@@ -243,10 +243,10 @@ module JekyllImgFlow
         return unless parts
 
         year, month, day = parts
-        title = MONTHS[month - 1]
-        return unless title
+        return unless month.between?(1, 12)
 
-        data = { "text" => "#{day} #{title} #{year}", "day" => day, "month" => month,
+        title = @texts.month(month)
+        data = { "text" => @texts["date", day: day, month: title, year: year], "day" => day, "month" => month,
                  "month_title" => title, "year" => year }
         if @settings.dates?
           data["year_url"] = "#{@settings.url}/#{@settings.dates_path}/#{year}/"

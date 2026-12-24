@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.2.0] - Unreleased
+
+### Added
+
+- **Gallery and image viewer texts in Danish and English.** They follow the
+  site's `lang`: page titles, month names, camera information, download links and
+  the screen reader texts. The image viewer's buttons follow the page's `lang`.
+- `imgflow.labels` changes single texts or adds a language, see
+  `docs/usage/gallery.md`.
+- Pictures and albums in jekyll-client-search's results are named in the site's
+  language. The site's own `type_labels` win.
+- Liquid filters `gallery_text` and `gallery_date` for custom gallery templates.
+- Entries in `page.photo.exif` have a `key` (`camera`, `aperture`, …) that is the
+  same in every language.
+
+### Changed
+
+- **Sites with `lang: da` get Danish gallery pages instead of English ones.** The
+  addresses do not change, and no photos are read or generated again; the gallery
+  pages render once more. A custom template that compares `item.label` with an
+  English name must compare `item.key` instead.
+- The gallery's default title is translated; `imgflow.gallery.title` still wins.
+- New runtime dependency: `jekyll-i18n-flow`.
+
 ## [1.1.0] - 2026-12-22
 
 ### Changed — potentially breaking

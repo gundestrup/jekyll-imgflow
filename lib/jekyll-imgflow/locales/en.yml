@@ -1,0 +1,44 @@
+# The texts ImgFlow shows visitors. Sites change them with imgflow.labels.
+# Kept inside lib/jekyll-imgflow so that the render cache notices changes.
+gallery: Gallery
+dates: Dates
+places: Places
+map: Map
+
+# Search result types
+picture: Picture
+album: Album
+
+# Screen reader texts
+breadcrumb: Breadcrumb
+roll: Photos in this folder
+pager: Previous and next photo
+
+# Photo page
+download: Download
+taken: Taken
+camera: Camera
+lens: Lens
+focal_length: Focal length
+aperture: Aperture
+shutter: Shutter
+iso: ISO
+
+date: "%{day} %{month} %{year}"
+month_1: January
+month_2: February
+month_3: March
+month_4: April
+month_5: May
+month_6: June
+month_7: July
+month_8: August
+month_9: September
+month_10: October
+month_11: November
+month_12: December
+
+# Buttons in the image viewer
+modal_close: Close
+modal_previous: Previous image
+modal_next: Next image

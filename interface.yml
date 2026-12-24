@@ -2,7 +2,7 @@
 # Public tag/config surface for tooling (editor extensions, doc linters).
 ---
 gem: jekyll-imgflow
-version: 1.1.0
+version: 1.2.0
 tags:
   imgflow:
     params:
@@ -34,7 +34,9 @@ tags:
     - picture-
     - source-
 filters:
+- gallery_date
 - gallery_image
+- gallery_text
 config:
   imgflow:
   - backend_priority
@@ -46,6 +48,7 @@ config:
   - image_modal
   - imgproxy_url
   - input_formats
+  - labels
   - optimize_qualities
   - originals
   - output

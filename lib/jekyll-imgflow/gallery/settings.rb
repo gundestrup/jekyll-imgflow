@@ -19,14 +19,13 @@ module JekyllImgFlow
       DEFAULT_ROLL = 5
       DEFAULTS = {
         "url" => "/gallery",
-        "title" => "Gallery",
         "collection" => "gallery",
         "layout" => "default",
         "originals" => "assets/images/originals_gallery",
         "output" => "assets/images/optimized_gallery",
         "format" => "avif"
       }.freeze
-      KNOWN_KEYS = (DEFAULTS.keys + %w[enabled sizes quality sitemap exif roll jobs search
+      KNOWN_KEYS = (DEFAULTS.keys + %w[title enabled sizes quality sitemap exif roll jobs search
                                        gps location dates places map]).freeze
       URL_PATTERN = %r{\A(/[\w.~-]+)*\z}
       LABEL_PATTERN = /\A[A-Za-z0-9_-]+\z/
@@ -142,7 +141,7 @@ module JekyllImgFlow
 
       def assign_values
         @url = normalize_url(string("url"))
-        @title = string("title")
+        @title = @raw.key?("title") ? string("title") : Texts.for(@config)["gallery"]
         @collection = label(string("collection"))
         @layout = base_layout
         @originals = directory("originals")

@@ -1,0 +1,38 @@
+gallery: Galleri
+dates: Datoer
+places: Steder
+map: Kort
+
+picture: Billede
+album: Album
+
+breadcrumb: Brødkrummesti
+roll: Billeder i denne mappe
+pager: Forrige og næste billede
+
+download: Hent
+taken: Taget
+camera: Kamera
+lens: Objektiv
+focal_length: Brændvidde
+aperture: Blænde
+shutter: Lukkertid
+iso: ISO
+
+date: "%{day}. %{month} %{year}"
+month_1: januar
+month_2: februar
+month_3: marts
+month_4: april
+month_5: maj
+month_6: juni
+month_7: juli
+month_8: august
+month_9: september
+month_10: oktober
+month_11: november
+month_12: december
+
+modal_close: Luk
+modal_previous: Forrige billede
+modal_next: Næste billede
