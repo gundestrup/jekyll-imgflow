@@ -133,7 +133,10 @@ RSpec.describe JekyllImgFlow::Texts do
       photos = File.join(dir, "assets/images/originals_gallery/A")
       FileUtils.mkdir_p([photos, File.join(dir, "_layouts")])
       %w[one two].each { |name| FileUtils.cp(File.expand_path("gallery/fixtures/places/malmo.jpg", __dir__), File.join(photos, "#{name}.jpg")) }
-      File.write(File.join(dir, "_layouts/default.html"), "<html><head></head><body>{{ content }}</body></html>")
+      # The filters jekyll-seo-tag uses for a page's description.
+      description = "{{ page.excerpt | markdownify | strip_html | normalize_whitespace }}"
+      File.write(File.join(dir, "_layouts/default.html"),
+                 "<html><head><meta name=\"description\" content=\"#{description}\"></head><body>{{ content }}</body></html>")
       metadata = { "exif" => [{ "label" => "Aperture", "value" => "f/4" },
                               { "label" => "Taken", "value" => "2024-06-14 09:12" }],
                    "date" => "2024-06-14 09:12" }
@@ -163,6 +166,7 @@ RSpec.describe JekyllImgFlow::Texts do
                                'aria-label="Billeder i denne mappe"', 'aria-label="Brødkrummesti"',
                                '"close":"Luk"')
       expect(photo).not_to match(/Taken|<dt>Taget|Download|Gallery</)
+      expect(photo).to include("content=\"14.\u00a0juni 2024")
       expect(html("")).to include("<h1>Galleri</h1>")
       expect(html("dates")).to include("<h1>Datoer</h1>")
       expect(html("dates/2024")).to include(">Juni</span>")
