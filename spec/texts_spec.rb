@@ -72,7 +72,8 @@ RSpec.describe JekyllImgFlow::Texts do
     it "keeps a text from ending the script" do
       html = JekyllImgFlow::ModalAssets.inject(page, { "close" => '</script>\\0"' })
       expect(html.scan("</script>").size).to eq(1)
-      json = html[/window\.imgflowModalLabels=(.*);$/, 1]
+      line = html.lines(chomp: true).find { |text| text.include?("window.imgflowModalLabels=") }
+      json = line.partition("window.imgflowModalLabels=").last.delete_suffix(";")
       expect(JSON.parse(json)).to eq("close" => '</script>\\0"')
     end
   end
