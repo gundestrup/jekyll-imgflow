@@ -35,6 +35,9 @@ module TestDirectoryHelper
     # Clean up test directories older than 1 hour
     Dir.glob(File.join(TEST_BASE_DIR, "*")).each do |dir|
       FileUtils.rm_rf(dir) if File.directory?(dir) && (Time.now - File.mtime(dir)) > 3600
+    rescue Errno::ENOENT
+      # Another parallel test process removed it first.
+      next
     end
   end
 
