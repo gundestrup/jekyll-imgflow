@@ -1,0 +1,38 @@
+gallery: Galerie
+dates: Nach Datum
+places: Orte
+map: Karte
+
+picture: Bild
+album: Album
+
+breadcrumb: Navigationspfad
+roll: Fotos in diesem Ordner
+pager: Vorheriges und nächstes Foto
+
+download: Herunterladen
+taken: Aufgenommen
+camera: Kamera
+lens: Objektiv
+focal_length: Brennweite
+aperture: Blende
+shutter: Belichtungszeit
+iso: ISO
+
+date: "%{day}. %{month} %{year}"
+month_1: Januar
+month_2: Februar
+month_3: März
+month_4: April
+month_5: Mai
+month_6: Juni
+month_7: Juli
+month_8: August
+month_9: September
+month_10: Oktober
+month_11: November
+month_12: Dezember
+
+modal_close: Schließen
+modal_previous: Vorheriges Bild
+modal_next: Nächstes Bild
