@@ -171,9 +171,10 @@ Two weeks in **Japan**, spring 2024.
 
 ## Language
 
-The gallery is in the site's language: set `lang` in `_config.yml`. English and
-Danish are included; other languages show English until you add them. The buttons
-of the image viewer, which any page can use, follow the page's own `lang` first.
+The gallery is in the site's language: set `lang` in `_config.yml`. Danish,
+English, French, German and Spanish are included; other languages show English
+until you add them. The buttons of the image viewer, which any page can use,
+follow the page's own `lang` first.
 
 ```yaml
 lang: da
@@ -187,9 +188,9 @@ imgflow:
   labels:
     da:
       dates: Efter dato
-    de:
-      taken: Aufgenommen
-      date: "%{day}. %{month} %{year}"
+    nl:
+      taken: Genomen op
+      date: "%{day} %{month} %{year}"
 ```
 
 The keys are in

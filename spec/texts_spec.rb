@@ -25,6 +25,15 @@ RSpec.describe JekyllImgFlow::Texts do
     expect(texts(lang: "ja")["taken"]).to eq("Taken")
   end
 
+  it "writes dates and camera fields in Spanish, German and French" do
+    written = %w[es de fr].map do |lang|
+      own = texts(lang: lang)
+      [own["date", day: 14, month: own.month(3), year: 2024], own["aperture"]]
+    end
+    expect(written).to eq([["14 de marzo de 2024", "Apertura"], ["14. März 2024", "Blende"],
+                           ["14 mars 2024", "Ouverture"]])
+  end
+
   it "uses the site's own texts and fills the rest from the gem" do
     own = texts(lang: "da", labels: { "da" => { "dates" => "Efter dato" } })
     expect(own["dates"]).to eq("Efter dato")

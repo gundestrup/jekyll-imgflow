@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Gallery and image viewer texts in Spanish, German and French.** Set `lang` to
+  `es`, `de` or `fr`. The site's own `imgflow.labels` still win.
+
+### Changed
+
+- Sites in these languages get translated texts instead of English ones.
+
 ## [1.2.1] - 2026-12-24
 
 ### Fixed

@@ -1,0 +1,38 @@
+gallery: Galerie
+dates: Dates
+places: Lieux
+map: Carte
+
+picture: Image
+album: Album
+
+breadcrumb: Fil d’Ariane
+roll: Photos de ce dossier
+pager: Photo précédente et suivante
+
+download: Télécharger
+taken: Date de prise de vue
+camera: Appareil photo
+lens: Objectif
+focal_length: Distance focale
+aperture: Ouverture
+shutter: Vitesse d’obturation
+iso: ISO
+
+date: "%{day} %{month} %{year}"
+month_1: janvier
+month_2: février
+month_3: mars
+month_4: avril
+month_5: mai
+month_6: juin
+month_7: juillet
+month_8: août
+month_9: septembre
+month_10: octobre
+month_11: novembre
+month_12: décembre
+
+modal_close: Fermer
+modal_previous: Image précédente
+modal_next: Image suivante
