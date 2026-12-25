@@ -271,6 +271,20 @@ RSpec.describe "Tags System - Comprehensive Testing", :integration, :system do
       TestDirectoryHelper.cleanup_test_directories
     end
 
+    it "skips old test directories that another process has just removed" do
+      Dir.mktmpdir do |base|
+        stub_const("TestDirectoryHelper::TEST_BASE_DIR", base)
+        gone, old = %w[gone old].map { |name| File.join(base, name).tap { |dir| Dir.mkdir(dir) } }
+        File.utime(Time.now - 7200, Time.now - 7200, old)
+        allow(Dir).to receive(:glob).and_return([gone, old])
+        allow(File).to receive(:mtime).and_call_original
+        allow(File).to receive(:mtime).with(gone).and_raise(Errno::ENOENT)
+
+        expect { TestDirectoryHelper.cleanup_test_directories }.not_to raise_error
+        expect(Dir.exist?(old)).to be false
+      end
+    end
+
     it "creates test directories with proper structure" do
       custom_dir = TestDirectoryHelper.create_test_dir("custom-test")
 

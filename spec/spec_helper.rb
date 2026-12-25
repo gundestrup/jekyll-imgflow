@@ -158,6 +158,9 @@ def cleanup_temp_test_dirs
       rescue StandardError => e
         warn "Failed to remove #{path}: #{e.message}"
       end
+    rescue Errno::ENOENT
+      # Another parallel test process removed it first.
+      next
     end
   end
 end
