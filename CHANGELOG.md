@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Gallery and image viewer texts in Arabic, Simplified Chinese and Hindi.** Set `lang` to
+  `ar`, `zh` or `hi`. The site's own `imgflow.labels` still win.
+- The text `month_year` in `imgflow.labels` sets the title of a month's page, such as
+  "June 2024" or "2024年6月".
+
+### Changed
+
+- Sites in these languages get translated texts instead of English ones.
+- On right-to-left pages the breadcrumb and camera information are laid out
+  correctly. The film roll and the links to the previous and next photo stay
+  left-to-right, like the arrow keys.
+
 ## [1.3.0] - 2026-12-25
 
 ### Added

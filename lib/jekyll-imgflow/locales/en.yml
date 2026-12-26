@@ -25,6 +25,7 @@ shutter: Shutter
 iso: ISO
 
 date: "%{day} %{month} %{year}"
+month_year: "%{month} %{year}"
 month_1: January
 month_2: February
 month_3: March

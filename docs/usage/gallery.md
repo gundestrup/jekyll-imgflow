@@ -171,10 +171,10 @@ Two weeks in **Japan**, spring 2024.
 
 ## Language
 
-The gallery is in the site's language: set `lang` in `_config.yml`. Danish,
-English, French, German and Spanish are included; other languages show English
-until you add them. The buttons of the image viewer, which any page can use,
-follow the page's own `lang` first.
+The gallery is in the site's language: set `lang` in `_config.yml`. Arabic,
+Chinese (simplified), Danish, English, French, German, Hindi and Spanish are
+included; other languages show English until you add them. The buttons of the
+image viewer, which any page can use, follow the page's own `lang` first.
 
 ```yaml
 lang: da

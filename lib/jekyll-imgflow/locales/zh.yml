@@ -1,0 +1,39 @@
+gallery: 图库
+dates: 日期
+places: 地点
+map: 地图
+
+picture: 图片
+album: 相册
+
+breadcrumb: 面包屑导航
+roll: 此文件夹中的照片
+pager: 上一张和下一张照片
+
+download: 下载
+taken: 拍摄时间
+camera: 相机
+lens: 镜头
+focal_length: 焦距
+aperture: 光圈
+shutter: 快门
+iso: ISO
+
+date: "%{year}年%{month}%{day}日"
+month_year: "%{year}年%{month}"
+month_1: 1月
+month_2: 2月
+month_3: 3月
+month_4: 4月
+month_5: 5月
+month_6: 6月
+month_7: 7月
+month_8: 8月
+month_9: 9月
+month_10: 10月
+month_11: 11月
+month_12: 12月
+
+modal_close: 关闭
+modal_previous: 上一张图片
+modal_next: 下一张图片

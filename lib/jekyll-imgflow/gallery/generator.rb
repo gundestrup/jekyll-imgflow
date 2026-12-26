@@ -207,7 +207,7 @@ module JekyllImgFlow
         add_group_page(year_url, @page_data.group_page("date", year, breadcrumbs,
                                                        folders: month_tiles, photos: photos))
         months.each do |month, list|
-          title = "#{@texts.month_title(month.to_i)} #{year}"
+          title = @texts["month_year", month: @texts.month_title(month.to_i), year: year]
           month_crumbs = breadcrumbs + [{ "title" => year, "url" => year_url }]
           add_group_page("#{year_url}#{month}/",
                          @page_data.group_page("date", title, month_crumbs, photos: list))
