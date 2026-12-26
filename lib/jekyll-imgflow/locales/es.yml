@@ -20,6 +20,7 @@ shutter: Velocidad de obturación
 iso: ISO
 
 date: "%{day} de %{month} de %{year}"
+month_year: "%{month} %{year}"
 month_1: enero
 month_2: febrero
 month_3: marzo

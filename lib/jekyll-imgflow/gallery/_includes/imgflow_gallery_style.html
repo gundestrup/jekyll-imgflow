@@ -16,7 +16,7 @@
 /* Dark top bar with the breadcrumb */
 .imgflow-gallery-breadcrumb{margin:0 -1rem;padding:.55rem 1rem;background:var(--imgflow-bar);color:var(--imgflow-bar-text);border-bottom:3px solid var(--imgflow-accent)}
 .imgflow-gallery-breadcrumb ol{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;margin:0;padding:0}
-.imgflow-gallery-breadcrumb li+li::before{content:"/";margin-right:.5rem;color:#888}
+.imgflow-gallery-breadcrumb li+li::before{content:"/";margin-inline-end:.5rem;color:#888}
 .imgflow-gallery .imgflow-gallery-breadcrumb a{color:#fff}
 .imgflow-gallery .imgflow-gallery-breadcrumb a:hover{color:var(--imgflow-accent);text-decoration:none}
 
@@ -40,6 +40,7 @@
 .imgflow-gallery-folders a:hover .imgflow-book,.imgflow-gallery-folders a:focus-visible .imgflow-book{transform:translateY(-3px) rotate(-1deg)}
 
 /* Photo page */
+.imgflow-gallery-pager,.imgflow-roll{direction:ltr} /* like the arrow keys, also on right-to-left pages */
 .imgflow-gallery-pager{display:flex;justify-content:space-between;gap:1rem}
 .imgflow-gallery .imgflow-gallery-pager a{padding:.2rem .75rem;border:1px solid var(--imgflow-line);border-radius:3px;background:var(--imgflow-soft)}
 .imgflow-gallery .imgflow-gallery-pager a:hover{border-color:var(--imgflow-accent);color:var(--imgflow-accent);text-decoration:none}
@@ -58,7 +59,7 @@
 .imgflow-exif{display:grid;grid-template-columns:auto 1fr;column-gap:.9rem;margin:.9rem 0 0;font-size:.85rem}
 .imgflow-exif dt,.imgflow-exif dd{margin:0;padding:.3rem 0;border-top:1px solid var(--imgflow-line)}
 .imgflow-exif dt{color:var(--imgflow-muted)}
-.imgflow-exif dd{word-break:break-word}
+.imgflow-exif dd{word-break:break-word;unicode-bidi:plaintext;text-align:-webkit-match-parent;text-align:match-parent}
 
 /* Film roll: the current photo in the middle, `roll` frames on each side of it */
 .imgflow-roll{container-type:inline-size;margin:1.5rem 0 0;background:#111;border-radius:6px;overflow:hidden}

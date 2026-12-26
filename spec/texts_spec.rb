@@ -34,6 +34,22 @@ RSpec.describe JekyllImgFlow::Texts do
                            ["14 mars 2024", "Ouverture"]])
   end
 
+  it "writes dates and camera fields in Arabic, Hindi and Chinese" do
+    written = %w[ar hi zh].map do |lang|
+      own = texts(lang: lang)
+      [own["date", day: 14, month: own.month(3), year: 2024], own["aperture"]]
+    end
+    expect(written).to eq([["14 مارس 2024", "فتحة العدسة"], ["14 मार्च 2024", "एपर्चर"],
+                           ["2024年3月14日", "光圈"]])
+  end
+
+  { "ar" => /\p{Arabic}/, "hi" => /\p{Devanagari}/, "zh" => /\p{Han}/ }.each do |lang, script|
+    it "has every #{lang} text in the language's own script" do
+      own = described_class::CATALOG.locale(lang).except("iso", "date", "month_year")
+      expect(own.values).to all(match(script))
+    end
+  end
+
   it "uses the site's own texts and fills the rest from the gem" do
     own = texts(lang: "da", labels: { "da" => { "dates" => "Efter dato" } })
     expect(own["dates"]).to eq("Efter dato")
@@ -180,6 +196,10 @@ RSpec.describe JekyllImgFlow::Texts do
       expect(html("dates")).to include("<h1>Datoer</h1>")
       expect(html("dates/2024")).to include(">Juni</span>")
       expect(html("dates/2024/06")).to include("<h1>Juni 2024</h1>")
+
+      build("zh")
+      expect(html("a/one")).to include('>2024</a>年<a href="/gallery/dates/2024/06/">6月</a>14日')
+      expect(html("dates/2024/06")).to include("<h1>2024年6月</h1>")
     end
   end
 end

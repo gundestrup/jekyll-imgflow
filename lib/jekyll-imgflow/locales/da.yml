@@ -20,6 +20,7 @@ shutter: Lukkertid
 iso: ISO
 
 date: "%{day}. %{month} %{year}"
+month_year: "%{month} %{year}"
 month_1: januar
 month_2: februar
 month_3: marts

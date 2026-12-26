@@ -81,6 +81,7 @@ imgflow:
 - **Multiple Providers**: [Sharp](https://github.com/lovell/sharp), [ImageMagick](https://github.com/ImageMagick/ImageMagick), [LibVips](https://github.com/libvips/libvips), [Imgproxy](https://github.com/imgproxy/imgproxy), [Weserv](https://github.com/weserv/images), [Flyimg](https://github.com/flyimg/flyimg)
 - **Modern Formats**: WebP, AVIF, JPG, PNG with automatic fallbacks
 - **Folder Gallery** (opt-in): a browsable photo gallery built from a folder tree, with downloads, optional camera/place metadata, date/place/map pages and a film roll; with jekyll-client-search installed, pictures and albums are searchable without configuration. See [Folder gallery](docs/usage/gallery.md)
+- **Eight Languages**: The gallery and image viewer speak Arabic, Chinese (simplified), Danish, English, French, German, Hindi and Spanish; you can [change the texts or add a language](docs/usage/gallery.md#language)
 - **Picture Tag Support**: Full [Jekyll Picture Tag](https://github.com/robwierzbowski/jekyll_picture_tag) compatibility
 - **Usage-Driven Generation**: Only the images your pages actually reference are generated and shipped — no bulk matrix, no unused files in `_site`
 - **Docker Services**: Ready-to-use image processing containers
@@ -313,6 +314,13 @@ semgrep ci
 6. Submit a pull request
 
 **See:** [development.md](docs/development.md) for detailed guidelines and [scripts.md](docs/scripts.md) for development utilities
+
+### Help improve a translation
+
+No native speaker has checked the Arabic, Chinese, French, German, Hindi and
+Spanish texts yet. If something sounds wrong in your language, correct the file
+in [`locales/`](lib/jekyll-imgflow/locales) and open a pull request, or describe it in
+an [issue](https://github.com/gundestrup/jekyll-imgflow/issues).
 
 ## 📄 License
 

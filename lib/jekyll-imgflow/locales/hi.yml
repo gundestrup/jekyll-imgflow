@@ -1,0 +1,39 @@
+gallery: गैलरी
+dates: तिथियाँ
+places: स्थान
+map: नक्शा
+
+picture: तस्वीर
+album: एल्बम
+
+breadcrumb: ब्रेडक्रंब
+roll: इस फ़ोल्डर की तस्वीरें
+pager: पिछली और अगली तस्वीर
+
+download: डाउनलोड करें
+taken: खींची गई
+camera: कैमरा
+lens: लेंस
+focal_length: फ़ोकल लंबाई
+aperture: एपर्चर
+shutter: शटर
+iso: ISO
+
+date: "%{day} %{month} %{year}"
+month_year: "%{month} %{year}"
+month_1: जनवरी
+month_2: फ़रवरी
+month_3: मार्च
+month_4: अप्रैल
+month_5: मई
+month_6: जून
+month_7: जुलाई
+month_8: अगस्त
+month_9: सितंबर
+month_10: अक्टूबर
+month_11: नवंबर
+month_12: दिसंबर
+
+modal_close: बंद करें
+modal_previous: पिछली तस्वीर
+modal_next: अगली तस्वीर
