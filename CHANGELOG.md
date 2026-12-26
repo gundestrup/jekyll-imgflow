@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-26
+
 ### Added
 
 - **Gallery and image viewer texts in Arabic, Simplified Chinese and Hindi.** Set `lang` to
