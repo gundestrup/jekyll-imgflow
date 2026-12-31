@@ -7,8 +7,8 @@
     "audit": "node scripts/npm-audit.mjs"
   },
   "devDependencies": {
-    "markdownlint-cli2": "0.24.2",
-    "sharp-cli": "6.1.1"
+    "markdownlint-cli2": "0.25.0",
+    "sharp-cli": "6.1.2"
   },
   "overrides": {
     "smol-toml": "^1.9.0",
@@ -16,7 +16,7 @@
     "sharp": "0.35.6",
     "re2js": "^2.9.1",
     "sharp-cli": {
-      "glob": "14.0.9"
+      "glob": "15.0.14"
     },
     "markdownlint-cli2": {
       "markdown-it": "^15.0.3"
